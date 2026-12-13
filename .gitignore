@@ -1,0 +1,16 @@
+.DS_Store
+node_modules/
+.env
+.env.*
+!.env.example
+artifacts/
+cache/
+coverage/
+typechain-types/
+*.log
+# Local research and duplicate storyboard exports
+season-5-projects.md
+design/shaft/night-03.zip
+
+# Local workflow preferences
+/AGENTS.md

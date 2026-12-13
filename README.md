@@ -1,0 +1,44 @@
+# The Last Civilization
+
+Open [the standalone game](dist/The-Last-Civilization.html) in a browser. The development entry point is [index.html](index.html). Both work offline. Saves use browser storage when available and can be separate for each file. This version uses a new save slot, leaving earlier prototype saves untouched.
+
+## Invite-link multiplayer
+
+Run `node server.mjs` with Node 22 or newer and open [the local game](http://127.0.0.1:4173). The standalone HTML keeps solo and pass-and-play only. Invite rooms need the Node server.
+
+1. Choose **Create online room**, enter a display name and copy the invite. Each friend opens it in a separate browser profile or device before the host starts. Open seats become computer governors.
+2. Players work simultaneously. One direct trade at a time pauses orders until the recipient accepts, declines or the 45-second offer expires. The server settles the furnace once all active humans lock their decisions. Select **Ready for tomorrow** after the report.
+3. Reopen the link with the same browser and site storage to reclaim a seat. After 45 seconds without contact, a relief governor can finish an absent player's turn. Rooms expire after two hours with nobody connected.
+
+For deployment, run one persistent Node process at the site root with `HOST=0.0.0.0` and the platform's `PORT` behind HTTPS. Generate invites from the public origin. A loopback link works only on the host computer. Rooms are held in memory and disappear on restart. The server sees all game data and only sends each player their own view. No Zama integration yet.
+
+## One city, six districts
+
+Choose **1** human player for solo or **2–6** for local pass-and-play. Player 1 operates the Seed Vault. Players 2–6 take the Power Station, Foundry, Greenhouse, Reservoir and Infirmary in that order. Computer governors fill unused seats. The logo returns to the main menu.
+
+All six districts have populations, morale and private stocks. They pay upkeep and suffer shared furnace failures. Every day, automated districts produce their specialty, prioritize local needs, upgrade insulation or barter with other governors. Some can request help. When a district shuts down, it stops trading and contributing. Losing the vault or all three furnace segments ends the game.
+
+Survive five nights with all six districts online and at least 2 energy, 20 people and 50 morale in the Seed Vault for **A New Dawn**.
+
+## A turn
+
+1. Read the weather bulletin. The upkeep line shows the supplies your district will consume tonight. Spend two shifts on work. Repeating jobs is allowed. Undo reverses the most recent shift before a council action, trade, dispatch or reload.
+2. Select a room or open **Council**. View population, morale and urgent requests. Spend one optional radio action to send 2 supplies, request 2 spare units from a computer governor or rally one to boost its fuel order. Aid improves morale and builds trust.
+3. **Trade** is separate from radio. You have one offer per day. Pay your offer if accepted. A refused bid also uses your opportunity. Computers have hidden minimum prices. Humans can exchange two units for two with the other player's consent. Pass the screen for approval. A locked furnace order always takes priority.
+4. **Furnace** estimates the combined supply from the other districts without displaying individual orders. In pass-and-play, open orders make this estimate less precise. Choose 0–4 energy. Once per winter you may offer an extra cell if needed, up to four total. Committing the pledge spends the opportunity even if unused.
+5. Lock your decision and pass the device. After the last turn, fuel is taken and any necessary pledges are drawn in rotating order. All districts then consume their supplies. A furnace miss costs each active district 3 people and 12 morale and the city 1 integrity. A missing unit of upkeep costs 2 people and 8 morale. The council has one repair per winter costing a shift and 3 materials.
+
+The winter log reports events and previous actions. Replay keeps the same initial conditions while a new winter rolls new ones.
+
+## Audio and movement
+
+The title screen and cutaway have a canvas layer with moving workers, a freight lift, snow, sparks and warning lights. System reduced motion preferences disable the animation. Background music begins on interaction. The music note and speaker control music and effects separately.
+
+The loop is a Web Audio performance of an adaptation of bars 1–11 of J. S. Bach’s Prelude in C major, BWV 846. It uses a slower tempo, a lower register and synthesized keys. The reference score is [Franz Kroll, Bach-Gesellschaft XIV, Breitkopf und Härtel, Leipzig, 1866](https://imslp.org/wiki/Prelude_and_Fugue_in_C_major%2C_BWV_846_%28Bach%2C_Johann_Sebastian%29). No recorded performance is bundled.
+
+## Development
+
+- `engine.js` contains the rules. `create(seed, players)` starts a run, `act(state, order)` returns a new snapshot, and `view(state)` returns the interface data. The local handoff hides the last player's screen. Local storage remains inspectable. Local play works without a server. Invite rooms use the same rules through `rooms.mjs`, `server.mjs` and `online.js`.
+- `game.js` handles controls and persistence. `atmosphere.js` handles audio and animation. `style.css` handles layout. The earlier council experiment and storyboard remain separate.
+- Run `node --test game.test.mjs rooms.test.mjs` to check the rules, including 500 solo and 300 multiplayer simulations. Run `node build.mjs` to rebuild the offline file. No dependencies are required.
+- [Art direction and generation notes](design/game-art.md). Barlow and Barlow Condensed use the SIL Open Font License in the assets folder.

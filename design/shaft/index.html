@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Civilization · Night 03</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b0b;color:#eee;font:14px system-ui,sans-serif;min-height:100svh;display:grid;place-items:center}
+main{width:min(100%,calc((100svh - 70px)*1672/941))}
+#scene{position:relative;aspect-ratio:1672/941}
+img{display:block;width:100%;height:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid white;outline-offset:3px}
+#spot{position:absolute;inset:67% 1% 10% 64%;min-height:38px;min-width:40px}
+#scene[data-frame="1"] #spot{inset:64% 7% 4% 79%}
+#scene[data-frame="2"] #spot{inset:64% 36% 25% 41%}
+#spot:hover{outline:1px solid #ffffffab;background:#ffffff0b}
+nav,nav div{display:flex;align-items:center;gap:12px}
+nav{min-height:64px;justify-content:space-between;padding:8px 14px}
+small{font:12px monospace;letter-spacing:.1em;color:#aaa}
+nav button{padding:10px 0}
+nav button:hover{text-decoration:underline}
+#back:disabled{visibility:hidden}
+[hidden]{display:none}
+@media(max-width:620px){nav{font-size:12px;padding:4px 8px;gap:5px}small{font-size:10px}nav div{gap:6px}}
+</style>
+<main>
+ <div id="scene" data-frame="0">
+  <img src="section.png" alt="Six districts around Furnace 01. The highlighted Seed Vault is on the lower right.">
+  <img hidden src="booth.png" alt="From the Seed Vault, six power cells remain. The selector is set to two. The dispatch lever is on the right.">
+  <img hidden src="dark.png" alt="The city has gone dark. Four cells remain. The screen says Blackout, furnace offline.">
+  <button id="spot" aria-label="Enter Seed Vault"></button>
+ </div>
+ <nav aria-label="Storyboard">
+  <small id="count">01 / 03</small>
+  <div><button id="back" disabled>← Back</button>
+  <button id="next" aria-live="polite">Enter Seed Vault →</button></div>
+ </nav>
+</main>
+<script>
+const frames = [...document.querySelectorAll('img')]
+const actions = ['Enter Seed Vault','Dispatch 2 cells','Replay night']
+const byId = id => document.getElementById(id)
+let current = 0
+function show(n){
+ current=(n+3)%3
+ frames.forEach((frame,i)=>frame.hidden=i!==current)
+ byId('scene').dataset.frame=current
+ byId('spot').setAttribute('aria-label',actions[current])
+ byId('count').textContent='0'+(current+1)+' / 03'
+ byId('next').textContent=actions[current]+(current===2?' ↺':' →')
+ byId('back').disabled=current===0
+}
+byId('spot').onclick=byId('next').onclick=()=>show(current+1)
+byId('back').onclick=()=>show(current-1)
+document.addEventListener('keydown',e=>{
+ if(e.key==='ArrowRight')show(current+1)
+ if(e.key==='ArrowLeft'&&current)show(current-1)
+ if(e.key==='Escape')show(0)
+})
+</script>
+</html>
