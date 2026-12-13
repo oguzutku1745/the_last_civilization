@@ -2,6 +2,10 @@
 
 Open [the standalone game](dist/The-Last-Civilization.html) in a browser. The development entry point is [index.html](index.html). Both work offline. Saves use browser storage when available and can be separate for each file. This version uses a new save slot, leaving earlier prototype saves untouched.
 
+## Zama furnace challenge
+
+[Confidential Furnace](zama/README.md) implements encrypted fuel orders, persistent reserves, one-use pledges and verified nightly results as a separate Solidity game mode. The city simulation and room server remain playable independently.
+
 ## Invite-link multiplayer
 
 Run `node server.mjs` with Node 22 or newer and open [the local game](http://127.0.0.1:4173). The standalone HTML keeps solo and pass-and-play only. Invite rooms need the Node server.
@@ -10,7 +14,7 @@ Run `node server.mjs` with Node 22 or newer and open [the local game](http://127
 2. Players work simultaneously. One direct trade at a time pauses orders until the recipient accepts, declines or the 45-second offer expires. The server settles the furnace once all active humans lock their decisions. Select **Ready for tomorrow** after the report.
 3. Reopen the link with the same browser and site storage to reclaim a seat. After 45 seconds without contact, a relief governor can finish an absent player's turn. Rooms expire after two hours with nobody connected.
 
-For deployment, run one persistent Node process at the site root with `HOST=0.0.0.0` and the platform's `PORT` behind HTTPS. Generate invites from the public origin. A loopback link works only on the host computer. Rooms are held in memory and disappear on restart. The server sees all game data and only sends each player their own view. No Zama integration yet.
+For deployment, run one persistent Node process at the site root with `HOST=0.0.0.0` and the platform's `PORT` behind HTTPS. Generate invites from the public origin. A loopback link works only on the host computer. Rooms are held in memory and disappear on restart. The server sees all game data and only sends each player their own view. Invite rooms currently use the plaintext game engine.
 
 ## One city, six districts
 

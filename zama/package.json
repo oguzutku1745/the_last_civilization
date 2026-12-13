@@ -1,0 +1,21 @@
+{
+  "name": "last-civilization-zama",
+  "private": true,
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia"
+  },
+  "engines": {"node": ">=22"},
+  "devDependencies": {
+    "@fhevm/hardhat-plugin": "0.4.2",
+    "@fhevm/mock-utils": "0.4.2",
+    "@fhevm/solidity": "0.11.1",
+    "@nomicfoundation/hardhat-ethers": "^3.1.3",
+    "@zama-fhe/relayer-sdk": "0.4.1",
+    "encrypted-types": "^0.0.4",
+    "ethers": "^6.16.0",
+    "hardhat": "^2.28.0",
+    "solc": "0.8.28"
+  }
+}
