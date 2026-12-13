@@ -414,3 +414,4 @@ nav button{gap:6px;letter-spacing:.7px;font-size:12px}
   .intro.waiting{padding:14px}.roster>div{font-size:13px;gap:6px}.invite .secondary{width:88px}
   #welcome:has(.waiting){padding-top:12vh}
 }
+.chainLink{display:flex;align-items:center;gap:10px;color:var(--honey);text-underline-offset:4px;font-weight:600;margin-top:18px}

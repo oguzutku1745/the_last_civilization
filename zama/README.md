@@ -19,3 +19,20 @@ From this directory with Node 22 or newer, run `npm ci` and `npm test`. Hardhat 
 When deploying, supply SEPOLIA_RPC_URL and SEPOLIA_DEPLOYER_KEY through the local process environment, then run `npm run deploy:sepolia`. The script prints the contract address. Never include a deployer key in the browser or repository. Compiling and testing do not deploy anything publicly.
 
 See [Zama's Hardhat guide](https://docs.zama.org/protocol/solidity-guides/development-guide/hardhat) and [public decryption flow](https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle).
+
+## Browser path
+
+After compiling and deploying, start the root Node server with the public contract address supplied as `FURNACE_ADDRESS`. For example, from the repository root:
+
+```sh
+FURNACE_ADDRESS=0xYourDeployedAddress node server.mjs
+```
+
+The main menu will include **Confidential Furnace** at `/furnace`. Without that setting the game does not load the SDK or require a wallet. Serve the app over HTTPS or loopback. The server serves the installed SDK, its WebAssembly files, ethers and the compiled ABI. It receives no plaintext order. Never pass deployment credentials to the web server.
+
+1. Connect an injected wallet on Ethereum Sepolia. Create a winter alone or supply guest wallet addresses, then share the link. Seats cannot change after creation.
+2. Submit your encrypted contribution and optional pledge once per night. Guest wallets can open the same link. Refresh to see the other wallets lock in.
+3. When all orders arrive, any connected wallet can relay the signed outcome using **Verify night onchain**. If the relayer has not processed it yet, retry. A separate transaction finalizes the outcome.
+4. Sign a user decryption request to see your own remaining cells and pledge availability. Decryption keys are created in browser memory. A submitted seat must wait for the other orders before reading its new balance.
+
+The contract tests exercise the SDK-facing client against Hardhat mocks. Browser WebAssembly initialization can be checked locally, but a live full cycle needs Sepolia funding and a deployed contract. The 0.4.1 relayer package is deprecated upstream and pinned for the 0.4.2 Hardhat plugin. Recheck live relayer compatibility before public release.

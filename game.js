@@ -65,6 +65,7 @@ function welcome(){
     '<p class="seatinfo" id="seatinfo">'+seatInfo()+'</p>'+
     action('start',hasRun?'New winter':'Begin winter '+icon('right'),hasRun?'secondary':'primary')+
     (online?action('online','Create online room '+icon('council'),'secondary'):'')+
+    (document.documentElement.dataset.furnace?'<a class="chainLink" href="/furnace">Confidential Furnace · Sepolia '+icon('right')+'</a>':'')+
     '<div class="lobbyTools">'+action('music',icon('music')+' Music '+(WinterMusic.enabled?'on':'off'),'plain')+action('help',icon('help')+' How to play','plain')+'</div></div>';
 }
 function seatInfo(){

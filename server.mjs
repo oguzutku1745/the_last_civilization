@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {Room} from './rooms.mjs';
+import {addFurnace} from './zama/serve.mjs';
 
 const types={png:'image/png',ttf:'font/ttf',js:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',css:'text/css; charset=utf-8'};
 const published=['index.html','style.css','engine.js','atmosphere.js','game.js','online.js',
@@ -10,6 +11,7 @@ export function makeServer(){
   const rooms=new Map();
   const assets=new Map(published.map(file=>['/'+file,{data:readFileSync(new URL(file,import.meta.url)),type:types[file.split('.').at(-1)]}]));
   assets.set('/',assets.get('/index.html'));
+  addFurnace(assets,process.env.FURNACE_ADDRESS);
   const server=createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','no-referrer');
