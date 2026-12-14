@@ -1,125 +1,158 @@
-import * as ethers from '/ethers.js';
-import {furnaceClient} from '/client.mjs';
-
-const $=id=>document.getElementById(id);
-const {address,abi}=await (await fetch('/furnace.json')).json();
-const explorer='https://sepolia.etherscan.io/';
-$('contract').href=explorer+'address/'+address;
-let client,s,amount=2,profile;
-const button=(id,text,kind='secondary')=>'<button id="'+id+'" class="'+kind+'">'+text+'</button>';
-const action=(id,fn)=>$(id).onclick=()=>run(fn);
-
-async function run(fn){
-  if($('controls').inert)return;
-  $('controls').inert=true;
-  $('message').textContent='Waiting for the wallet or network…';
-  try{
-    const message=await fn();
-    $('message').textContent=message||'';
-  }catch(error){
-    $('message').textContent=(error.shortMessage||error.message||'Operation failed.').slice(0,210);
-  }finally{$('controls').inert=false}
-}
-function receipt(tx){
-  $('receipt').href=explorer+'tx/'+tx.hash;
-  $('receipt').hidden=false;
-}
-function lobby(){
-  s=null;profile=null;
-  $('title').textContent='Open a winter';
-  $('details').textContent='';
-  $('controls').innerHTML='<p>Play solo with five automated districts, or reserve seats for up to five other Sepolia addresses. Share the winter link after creation.</p>'+
-    '<label>Guest addresses, comma separated<input id="guests" placeholder="Leave empty for solo"></label>'+
-    button('open','Create winter','primary')+
-    '<label>Existing winter ID<input id="id" inputmode="numeric" placeholder="Winter number"></label>'+button('load','Find winter');
-  action('open',async()=>{
-    const guests=$('guests').value.split(',').map(a=>a.trim()).filter(Boolean);
-    if(guests.length>5)throw Error('At most five guests.');
-    const id=await client.open(guests);
-    $('id').value=String(id);
-    return load(id);
-  });
-  action('load',()=>load($('id').value));
-  const id=new URLSearchParams(location.search).get('winter');
-  if(id)$('id').value=id;
-}
-async function load(id){
-  if(!/^[1-9][0-9]*$/.test(String(id)))throw Error('Enter a positive winter ID.');
-  const latest=await client.snapshot(BigInt(id));
-  if(!s||s.id!==latest.id||s.night!==latest.night||s.phase!==latest.phase||s.locked!==latest.locked){
-    amount=2;profile=null;$('details').textContent='';
+// Loaded as the main game's room controller. Both solo and shared winters
+// render the same city, controls, dispatch confirmation and night report.
+window.RoomPlay=(()=>{
+  const local=document.documentElement.dataset.furnace==='mock';
+  const network=local?'Local test · Zama mock':'Zama · Sepolia';
+  const param=new URLSearchParams(location.search).get('winter');
+  let id=/^[1-9]\d{0,76}$/.test(param)?param:null;
+  let client,projection,s,busy=false,polling=false,version='',lastRead=0,paused=false;
+  const invitation=()=>'<div class="invite"><input readonly aria-label="Room invite link" id="invite" value="'+location.origin+'/?winter='+id+'">'+action('copyWinter','Copy link','secondary')+'</div>';
+  function menu(){
+    return (id?action('loadWinter','Open winter '+id+' '+icon('right')):'')+
+      '<p class="seatinfo">'+(local?'Test accounts · simulated encryption':'Use a Sepolia wallet. Each order needs a transaction.')+'</p>'+
+      action('start','Begin winter '+icon('right'),id?'secondary':'primary')+
+      action('online','Create online room '+icon('council'),'secondary');
   }
-  s=latest;
-  history.replaceState(null,'','?winter='+s.id);
-  display();
-}
-function display(){
-  const mine=s.seat>=0;
-  $('title').textContent=s.phase===3?(s.integrity?'Winter survived':'Blackout'):'Night '+s.night+' / 5';
-  let controls='<small>Winter '+s.id+' · '+(mine?'Seat '+(s.seat+1):'Spectator')+'</small>'+
-    '<div class="row"><b>Need '+(9+s.night)+' cells</b><b>Integrity '+s.integrity+' / 3</b></div>'+
-    '<p>'+s.submitted+' of '+s.humans+' human orders locked · '+(6-s.humans)+' bots</p>';
-  const accepting=s.phase===1&&mine&&!s.locked;
-  const canRead=mine&&!(s.phase===1&&s.locked);
-  if(canRead)controls+=button('private','Read my reserve & pledge');
-  if(accepting){
-    controls+='<div class="amount">'+[0,1,2,3,4].map(n=>button('n'+n,n,n===amount?'selected':'')).join('')+'</div>'+
-      '<label><input id="four" type="checkbox"> Pledge one extra if short</label>'+
-      '<p class="fine">One pledge per winter, spent even if unused. The contract caps orders at your balance.</p>'+
-      button('send','Encrypt & dispatch','primary');
-  }else if(s.phase===1)controls+='<p>Waiting for other wallets. Refresh to see new orders.</p>';
-  if(s.phase===1)controls+=Date.now()>=s.deadline*1000?button('timeout','Close missing seats'):
-    '<p class="fine">Missing seats can be skipped after '+new Date(s.deadline*1000).toLocaleTimeString()+'.</p>';
-  if(s.phase===2)controls+='<p>The encrypted result is ready. Anyone can submit the signed proof. If decryption is still pending, retry shortly.</p>'+button('final','Verify night onchain','primary');
-  if(s.phase===3)controls+='<p>Read your reserve to check the two-cell seed objective.</p>';
-  controls+='<div class="replay">'+button('refresh','Refresh')+button('share','Copy link')+'</div>'+button('new','Other winters');
-  $('controls').innerHTML=controls;
-  action('new',()=>{history.replaceState(null,'','/furnace');lobby()});
-  action('share',async()=>{await navigator.clipboard.writeText(location.href);return 'Winter link copied.'});
-  action('refresh',()=>load(s.id));
-  if(canRead)action('private',async()=>{
-    profile=await client.privateStatus(s);
-    $('details').textContent='Your reserve · '+profile.energy+' cells · Pledge '+(profile.pledge?'available':'spent');
-    display();
-  });
-  if(accepting){
-    const select=n=>{
-      amount=n;
-      for(let j=0;j<=4;j++)$('n'+j).classList.toggle('selected',n===j);
-      $('four').disabled=n===4||!!profile&&(!profile.pledge||profile.energy<=n);
-      if($('four').disabled)$('four').checked=false;
-    };
-    for(let n=0;n<=4;n++){
-      $('n'+n).disabled=!!profile&&n>profile.energy;
-      $('n'+n).onclick=()=>select(n);
+  function roster(){
+    return '<div class="roster">'+s.city.seats.map((g,i)=>{
+      const name=Winter.districtsAll[(i+5)%6].name;
+      const bot=i>=s.humans;
+      const status=bot?'Bot':s.phase===4?i===0?'Host':'Joined':!g.morale||!g.people?'Offline':Number(g.sentOn)===s.night?'Locked':'Planning';
+      return '<div><span>'+name+'</span><b>'+(i===s.seat?'You':bot?'':projection.short(g.governor))+'</b><small>'+status+'</small></div>';
+    }).join('')+'</div>';
+  }
+  function waitingRoom(){
+    $('welcome').innerHTML='<div class="intro waiting"><small>'+network+' · Winter '+id+'</small><h2>Winter council</h2>'+
+      '<p>This lobby is public. Share the link before the host starts. Open seats become bots.</p>'+invitation()+roster()+
+      (s.seat===0?action('beginWinter','Start winter '+icon('right')):s.seat<0?action('joinWinter',s.humans===6?'Room full':'Claim district','primary',s.humans===6):'<p>Waiting for the host to start…</p>')+
+      action('menu','Main menu','secondary')+'</div>';
+  }
+  function pending(){
+    return s.city.seats.findIndex((g,i)=>i!==s.seat&&g.pending&&Number(g.trade)===s.seat+1&&Number(g.sentOn)!==s.night);
+  }
+  function panel(){
+    if(v.report)return '';
+    if(s.phase===2)return heading(network+' · Night '+s.night,'Verify the night','All orders are sealed. Relay the signed heat and upkeep results to settle losses. Any governor can do this once.')+
+      '<p class="explain">The total, individual orders and remaining stocks stay private. If the result is still processing, retry in a moment.</p>'+
+      foot(action('verifyWinter','Verify night '+icon('right'))+action('refreshWinter','Refresh','secondary'));
+    if(s.locked)return heading('Winter '+id+' · '+s.submitted+' / '+s.city.required+' locked',s.mine.people&&s.mine.morale?'Dispatch sealed':'District offline','Waiting for the remaining districts. Missing players may be skipped after '+new Date(s.deadline*1000).toLocaleTimeString()+'.')+
+      roster()+foot((Date.now()>=s.deadline*1000?action('timeoutWinter','Close missing seats'):'')+action('refreshWinter','Refresh','secondary'));
+    const i=pending();
+    if(i<0)return '';
+    const g=s.city.seats[i],give=resources[g.give],take=resources[g.take];
+    return heading('Incoming trade',v.council[(i+5)%6].name,'They offer 2 '+give+' for 2 '+take+'. Both districts need enough supplies when the trade settles.')+
+      foot(action('acceptSwap:'+i,'Accept exchange','primary',v.stock[take]<2)+action('declineSwap:'+i,'Decline','secondary'));
+  }
+  function reportButtons(){
+    return foot(action('log','Winter log','secondary')+(v.ended?action('menu','Main menu '+icon('right')):action('next','Start day '+s.night+' '+icon('right'))));
+  }
+  async function refresh(force=false){
+    const next=await client.snapshot(id);
+    const stamp=JSON.stringify(next.city,(_,x)=>typeof x==='bigint'?String(x):x);
+    if(!force&&stamp===version){
+      if(s.locked&&s.phase===1&&!v.report&&Date.now()>=s.deadline*1000&&!document.querySelector('[data-cmd=timeoutWinter]'))render();
+      return;
     }
-    select(Math.min(amount,profile?.energy??4));
-    action('send',async()=>{
-      receipt(await client.dispatch(s,amount,$('four').checked));
-      await load(s.id);
-      return 'Order recorded. Your contribution remains encrypted.';
-    });
+    if(next.phase!==4&&next.seat<0)throw Error('This winter has started. Reopen with the wallet that claimed your seat.');
+    const data=next.phase===4?null:await client.privateStatus(next);
+    if(paused)return;
+    const reset=!s||s.phase!==next.phase||s.night!==next.night||s.locked!==next.locked;
+    s=next;version=stamp;
+    if(s.phase===4)return waitingRoom();
+    if(reset)$('modal').close();
+    document.body.classList.remove('lobby');$('welcome').hidden=true;
+    const completed=s.phase===3?s.night:s.night-1;
+    v=projection.cityView(s,data,completed>lastRead);
+    if(reset||v.report){
+      tab=v.report?'report':s.locked||s.phase===2?'furnace':'work';
+      undo=null;district=-1;pledge=false;send=0;
+      window.scrollTo(0,0);
+    }
+    send=Math.min(send,v.stock.energy);
+    if(send>=Math.min(4,v.stock.energy)||!v.pledge)pledge=false;
+    render();
   }
-  if($('timeout'))action('timeout',async()=>{receipt(await client.timeout(s));await load(s.id)});
-  if(s.phase===2)action('final',async()=>{
-    const {steady,receipt:tx}=await client.finalize(s);receipt(tx);
-    await load(s.id);
-    return steady?'Heat sustained. Proof verified.':'Furnace strained. Proof verified.';
-  });
-}
-action('connect',async()=>{
-  if(!window.ethereum)throw Error('Open this screen in a browser with an Ethereum wallet.');
-  const provider=new ethers.BrowserProvider(window.ethereum);
-  if((await provider.getNetwork()).chainId!==11155111n)throw Error('Switch your wallet to Ethereum Sepolia, then reconnect.');
-  if(await provider.getCode(address)==='0x')throw Error('No contract at the configured Sepolia address.');
-  const signer=await provider.getSigner();
-  const addr=await signer.getAddress();
-  const sdk=await import('/relayer.js');
-  await sdk.initSDK({thread:0});
-  const instance=await sdk.createInstance({...sdk.SepoliaConfig,network:window.ethereum});
-  client=furnaceClient(new ethers.Contract(address,abi,signer),signer,instance,ethers);
-  $('account').textContent=addr.slice(0,8)+'…'+addr.slice(-6);
-  for(const event of ['chainChanged','accountsChanged'])window.ethereum.on?.(event,()=>location.reload());
-  lobby();
-  if($('id').value)await load($('id').value);
-});
+  function failure(e){
+    modal('Order update', '<p id="chainError"></p><p>Check the latest city state before resubmitting.</p>'+
+      (client&&id?action('refreshWinter','Refresh city'):'')+action('close','Close','secondary'));
+    $('chainError').textContent=(e.shortMessage||e.message||'Network unavailable').slice(0,220);
+  }
+  async function run(fn){
+    if(busy)return;
+    busy=true;
+    $('modal').close();
+    notice(local?'Settling on the local test chain…':'Waiting for the wallet or network…');
+    clearTimeout(noticeTimer);
+    try{
+      if(polling)await polling;
+      await fn();
+      await refresh(true);
+      $('notice').classList.remove('visible');
+    }catch(e){$('notice').classList.remove('visible');failure(e)}
+    finally{busy=false}
+  }
+  async function start(type){
+    paused=false;
+    WinterMusic.start();
+    if(!client){
+      const [transport,viewModule]=await Promise.all([import('/connect.mjs'),import('/view.mjs')]);
+      projection=viewModule;
+      client=await transport.connect();
+    }
+    if(type!=='loadWinter')id=String(await client.open(type==='online'));
+    history.replaceState(null,'','?winter='+id);
+    version='';s=null;lastRead=0;
+  }
+  function intercept(type,arg){
+    if(busy)return true;
+    if(['start','online','loadWinter'].includes(type)){run(()=>start(type));return true}
+    if(type==='menu'){
+      paused=true;s=null;version='';
+      $('modal').close();document.body.classList.add('lobby');$('welcome').hidden=false;
+      welcome();window.scrollTo(0,0);return true;
+    }
+    if(type==='copyWinter'){
+      navigator.clipboard?.writeText(location.origin+'/?winter='+id).then(()=>notice('Winter link copied.')).catch(()=>$('invite').select());
+      $('invite').select();return true;
+    }
+    if(type==='refreshWinter'){run(async()=>{});return true}
+    if(!s)return false;
+    if(type==='netRoom'){
+      modal('Winter '+id,invitation()+roster()+'<p>'+network+' · Reopen this link to resume your seat.</p>'+
+        (s.phase===1&&Date.now()>=s.deadline*1000?action('timeoutWinter','Close missing seats'):'')+action('refreshWinter','Refresh','secondary'));return true;
+    }
+    if(['close','help','music','sound','log','cityReport'].includes(type))return false;
+    if(type==='beginWinter')run(()=>client.begin(id));
+    else if(type==='joinWinter')run(()=>client.join(id));
+    else if(type==='verifyWinter')run(()=>client.finalize(s));
+    else if(type==='timeoutWinter')run(()=>client.timeout(s));
+    else if(type==='next'){
+      lastRead=v.report.day;tab='work';district=-1;
+      run(async()=>{});
+    }else if(type==='acceptSwap'||type==='declineSwap'){
+      const from=Number(arg);
+      run(()=>client.order(s,{type:'sign',district:(from+5)%6,approve:type==='acceptSwap'}));
+    }else{
+      if(s.phase!==1||s.locked||v.report||pending()>=0)return true;
+      let order;
+      switch(type){
+        case 'job':order={type:'work',id:arg};break;
+        case 'give':case 'ask':case 'rally':order={type:'contact',district,kind:type,resource:selectedResource};break;
+        case 'submit':order={type:'trade',district,bid};break;
+        case 'swap':order={type:'swap',district,give:swapGive,take:swapTake};break;
+        case 'commit':order={type:'dispatch',amount:send,pledge};break;
+        default:return false;
+      }
+      const current=s;
+      run(()=>client.order(current,order));
+    }
+    return true;
+  }
+  function boot(){
+    setInterval(()=>{
+      if(busy||polling||paused||!s||s.phase===3||document.hidden||$('modal').open)return;
+      polling=refresh().catch(failure).finally(()=>{polling=false});
+    },local?1500:7000);
+  }
+  return {get blocked(){return s?.locked||s?.phase!==1||pending()>=0},get active(){return !!s},network,menu,intercept,boot,panel,reportButtons};
+})();

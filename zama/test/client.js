@@ -1,27 +1,61 @@
 const assert=require('node:assert/strict');
 const {ethers,fhevm}=require('hardhat');
 
-describe('Browser order path with the Zama mock adapter',function(){
-  it('creates a two-wallet winter, encrypts orders, verifies the result and opens only the personal report',async()=>{
+describe('Main game via the Zama mock adapter',function(){
+  let a,b,c,contract;
+  before(async()=>{
     const {furnaceClient}=await import('../client.mjs');
-    const [host,guest,visitor]=await ethers.getSigners();
-    const contract=await ethers.deployContract('ConfidentialFurnace');
+    contract=await ethers.deployContract('ConfidentialFurnace');
     await contract.waitForDeployment();
-    const [a,b,c]=[host,guest,visitor].map(s=>furnaceClient(contract.connect(s),s,fhevm,ethers));
-    const id=await a.open([guest.address]);
-    assert.deepEqual(await a.privateStatus(await a.snapshot(id)),{energy:12,pledge:true});
-    await a.dispatch(await a.snapshot(id),3,true);
-    await assert.rejects(a.privateStatus(await a.snapshot(id)));
-    await assert.rejects(c.dispatch(await c.snapshot(id),1,false));
-    await b.dispatch(await b.snapshot(id),4,false);
+    [a,b,c]=(await ethers.getSigners()).slice(0,3).map(s=>furnaceClient(contract.connect(s),s,fhevm,ethers));
+  });
+  const inventory=async(client,id)=>client.privateStatus(await client.snapshot(id));
+  const order=async(client,id,o)=>client.order(await client.snapshot(id),o);
+  it('links shifts, radio aid, a consented swap, dispatch and heating across two wallets',async()=>{
+    const id=await a.open(true);
+    await assert.rejects(a.join(id));
+    await b.join(id);
+    await assert.rejects(b.begin(id));
+    await a.begin(id);
+    await assert.rejects(c.privateStatus(await c.snapshot(id)));
+    await order(a,id,{type:'work',id:'power'});
+    await order(a,id,{type:'work',id:'insulate'});
+    await assert.rejects(order(a,id,{type:'work',id:'rest'}));
+    assert.deepEqual(await inventory(a,id),{energy:16,food:10,water:10,materials:0,morale:80,pledge:true,insulated:true});
+    await order(a,id,{type:'contact',district:0,kind:'give',resource:'energy'});
+    assert.equal((await inventory(b,id)).morale,88);
+    await order(b,id,{type:'swap',district:5,give:'energy',take:'food'});
+    assert.equal((await inventory(b,id)).energy,14);
+    await order(a,id,{type:'sign',district:0,approve:true});
+    assert.equal((await inventory(b,id)).accepted,true);
+    assert.equal((await inventory(a,id)).food,8);
+    await order(a,id,{type:'dispatch',amount:3,pledge:true});
+    await assert.rejects(order(b,id,{type:'contact',district:5,kind:'give',resource:'energy'}));
+    await order(b,id,{type:'dispatch',amount:4,pledge:false});
     const pending=await b.snapshot(id);
     assert.equal(pending.phase,2);
-    // Four bots contribute at least four, so the 10-cell target is covered without the pledge.
-    assert.equal((await b.finalize(pending)).steady,true);
-    const day2=await a.snapshot(id);
-    assert.equal(day2.night,2);
-    assert.deepEqual(await a.privateStatus(day2),{energy:9,pledge:false});
-    assert.deepEqual(await b.privateStatus(await b.snapshot(id)),{energy:8,pledge:true});
-    await assert.rejects(c.privateStatus(await c.snapshot(id)));
+    await b.finalize(pending);
+    assert.equal((await a.snapshot(id)).night,2);
+    const mine=await inventory(a,id);
+    assert.equal(mine.energy,13);
+    assert.equal(mine.food,5);
+    assert.equal(mine.pledge,false);
+    assert.equal((await inventory(b,id)).energy,7);
+  });
+  it('pays an encrypted bot offer once and stops unaffordable work from minting resources',async()=>{
+    const id=await a.open();
+    await order(a,id,{type:'trade',district:0,bid:4});
+    const mine=await inventory(a,id);
+    assert.equal(mine.accepted,true);
+    assert.equal(mine.materials,2);
+    assert.equal(mine.energy,17);
+    await assert.rejects(order(a,id,{type:'trade',district:0,bid:1}));
+    await order(a,id,{type:'work',id:'insulate'});
+    assert.equal((await inventory(a,id)).insulated,false);
+    assert.equal((await inventory(a,id)).materials,2);
+    await order(a,id,{type:'contact',district:0,kind:'rally'});
+    await order(a,id,{type:'dispatch',amount:4,pledge:false});
+    await a.finalize(await a.snapshot(id));
+    assert.equal((await inventory(a,id)).energy,12);
   });
 });

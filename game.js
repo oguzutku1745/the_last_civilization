@@ -1,6 +1,7 @@
 'use strict';
 const {create, act, view, names, resources}=Winter;
 const online=window.RoomPlay;
+const onchain=!!document.documentElement.dataset.furnace;
 const $=id=>document.getElementById(id);
 const paths={
   music:'M9 17V5l12-3v13M9 9l12-3M9 17a3.5 2.8 0 1 1-7 0 3.5 2.8 0 1 1 7 0Zm12-2a3.5 2.8 0 1 1-7 0 3.5 2.8 0 1 1 7 0Z',
@@ -46,26 +47,26 @@ function read(){
   }catch{}
   return create(seed());
 }
-let state=read(),v=view(state);
+let state=onchain?null:read(),v=onchain?{}:view(state);
 let tab=v.report?'report':'work',district=-1,bid=2,send=0,pledge=false,sound=false;
-let noticeTimer,audio,undo=null,players=state.players;
+let noticeTimer,audio,undo=null,players=state?.players||1;
 let selectedResource='food',swapGive='food',swapTake='energy';
-const shared=()=>v.players>1&&!!v.report;
+const shared=()=>(v.verified||v.players>1)&&!!v.report;
 const home=()=>document.body.classList.contains('lobby');
 // The first menu interaction unlocks browser audio. A click on mute must remain silent.
 document.addEventListener('pointerdown',e=>{
   if(home()&&!e.target.closest('[data-cmd="music"]'))WinterMusic.start();
 },{once:true});
 function welcome(){
-  $('welcome').innerHTML='<div class="intro">'+logo+'<small>Underground survival &nbsp; / &nbsp; Local play</small>'+
+  if(onchain&&!online?.menu){$('welcome').textContent='Game connection failed. Reload to try again.';return}
+  $('welcome').innerHTML='<div class="intro">'+logo+'<small>Underground survival &nbsp; / &nbsp; '+(online?.network||'Local play')+'</small>'+
     '<h1>The last<br>Civilization</h1><p>Six districts. Five nights. One furnace.</p>'+
-    (hasRun?action('continue','Continue · Day '+v.day+' / 5 '+icon('right')):'')+
+    (onchain?online.menu():(hasRun?action('continue','Continue · Day '+v.day+' / 5 '+icon('right')):'')+
     '<div class="row"><label for="seats">Human players</label><select id="seats">'+
     [1,2,3,4,5,6].map(n=>'<option value="'+n+'" '+(n===players?'selected':'')+'>'+n+(n===1?' · Solo':' · Pass & play')+'</option>').join('')+'</select></div>'+
     '<p class="seatinfo" id="seatinfo">'+seatInfo()+'</p>'+
     action('start',hasRun?'New winter':'Begin winter '+icon('right'),hasRun?'secondary':'primary')+
-    (online?action('online','Create online room '+icon('council'),'secondary'):'')+
-    (document.documentElement.dataset.furnace?'<a class="chainLink" href="/furnace">Confidential Furnace · Sepolia '+icon('right')+'</a>':'')+
+    (online?action('online','Create online room '+icon('council'),'secondary'):''))+
     '<div class="lobbyTools">'+action('music',icon('music')+' Music '+(WinterMusic.enabled?'on':'off'),'plain')+action('help',icon('help')+' How to play','plain')+'</div></div>';
 }
 function seatInfo(){
@@ -147,10 +148,10 @@ function world(){
     const src='design/shaft/'+(dark?'dark':'booth')+'.png';
     if($('cockpit').firstElementChild.getAttribute('src')!==src)$('cockpit').firstElementChild.src=src;
     $('readout').innerHTML='<div><small>'+ (shared()?'Council report':'Station '+two(v.active+1)+' &nbsp; / &nbsp; '+v.council[v.active].name)+'</small><strong>'+(v.report?'Furnace '+v.report.status:'Dispatch console')+'</strong></div><div class="reserve" '+(shared()?'hidden':'')+'><small>Energy reserve &nbsp; '+v.stock.energy+'</small><div class="cells">'+Array.from({length:Math.min(24,v.stock.energy||0)},(_,i)=>{
-      if(i>=4||v.report)return '<i></i>';
+      if(i>=4||v.report||online?.blocked)return '<i></i>';
       const n=send===i+1?i:i+1;
       return '<button class="'+(i<send?'sent':i===send&&pledge?'maybe':'')+'" data-cmd="send:'+n+'" aria-label="Set dispatch to '+n+'" title="Send '+n+'"></button>';
-    }).join('')+'</div></div>'+(v.report?'':action('dispatch',icon('right',28),'lever').replace('<button','<button title="Dispatch" aria-label="Review dispatch"'));
+    }).join('')+'</div></div>'+(v.report||online?.blocked?'':action('dispatch',icon('right',28),'lever').replace('<button','<button title="Dispatch" aria-label="Review dispatch"'));
   }else rooms();
   const damage=v.report?0:resources.reduce((a,k)=>a+Math.max(0,(v.cost[k]||0)-v.stock[k]),0);
   $('brief').innerHTML='<div class="briefrow"><div><small>Furnace integrity</small><div class="health">'+[0,1,2].map(n=>'<i class="'+(n<v.integrity?'lit':'')+'"></i>').join('')+'<b>'+v.integrity+' / 3</b></div></div>'+
@@ -191,12 +192,13 @@ function council(){
       foot(action('log','Read winter log '+icon('log'),'secondary'));
   }
   const d=v.council[district],k=selectedResource;
-  const intro=!d.online?'This district has gone dark. It cannot trade or supply the furnace.':d.want?'We need '+d.want+' before nightfall.':'Our essentials are covered for now.';
+  const intro=!d.online?'This district has gone dark. It cannot trade or supply the furnace.':d.want?'We need '+d.want+' before nightfall.':v.verified?'Stock levels are private. Public morale updates after settlement.':'Our essentials are covered for now.';
   const mine=v.stock[k]||0;
   let panel=action('council',icon('back',15)+' All districts','link return')+
     heading((d.bot||online?.active?'Governor '+d.delegate:'Local player '+(district===5?1:district+2))+' &nbsp; / &nbsp; '+d.status,d.name,intro)+
     '<div class="row note"><span class="unit">'+icon('people')+d.people+' people</span><span class="unit">'+icon('morale')+d.morale+'% morale</span></div>';
   if(!d.online)return panel+foot(action('council','Back to council'));
+  if(v.verified&&d.locked)return panel+foot(action('council','Dispatch sealed · Back to council'));
   if(v.contact)panel+='<p class="explain">'+v.contact+' Your radio reopens tomorrow.</p>';
   else panel+='<div class="row cap"><small>One call available</small><span>'+mine+' '+k+'</span></div>'+
     '<div class="amount types">'+resources.map(r=>action('resource:'+r,icon(r)+names[r],r===k?'selected':'')).join('')+'</div>'+
@@ -208,20 +210,21 @@ function council(){
 }
 const resourceButtons=(cmd,key)=>'<div class="amount types">'+resources.map(k=>action(cmd+':'+k,icon(k)+names[k],k===key?'selected':'')).join('')+'</div>';
 function trading(){
-  if(!v.council.some((d,i)=>i!==v.active&&d.online)&&!v.trade)return heading('Exchange','No available partners','No other districts remain online.')+foot(action('council','Open council'));
+  if(!v.council.some((d,i)=>i!==v.active&&d.online&&!(v.verified&&d.locked))&&!v.trade)return heading('Exchange','No available partners','No other districts remain online.')+foot(action('council','Open council'));
   if(v.trade){
     const d=v.council[v.trade.i];
-    return heading('Daily exchange &nbsp; / &nbsp; Closed',v.trade.accepted?'Trade accepted':'Offer declined',v.trade.direct?v.trade.body:d.name+' · '+v.trade.body)+
-     '<div class="note">'+(v.trade.direct?'Your next bid opens tomorrow.':v.trade.accepted?'The governor now trusts you. Future offers may cost less.':'Your supplies are intact. The exchange reopens tomorrow.')+'</div>'+
+    return heading('Daily exchange &nbsp; / &nbsp; Closed',v.trade.pending?'Swap proposed':v.trade.accepted?'Trade accepted':'Offer declined',v.trade.direct?v.trade.body:d.name+' · '+v.trade.body)+
+     '<div class="note">'+(v.trade.pending?'Keep planning while they decide.':v.trade.direct?'Your next bid opens tomorrow.':v.trade.accepted?'The governor now trusts you. Future offers may cost less.':'Your supplies are intact. The exchange reopens tomorrow.')+'</div>'+
      foot(action('work','Return to work','secondary')+action('furnace','Review furnace '+icon('right')));
   }
   if(district<0){
     return heading('Exchange &nbsp; / &nbsp; 1 bid left','Trade floor','Choose a district. You get one offer each day, even if they turn it down.')+
       '<div class="row cap"><small>District</small><small>You receive</small></div>'+
-      v.council.map((d,i)=>i===v.active||!d.online?'':!d.bot?'<button class="dealer" data-cmd="offer:'+i+'">'+icon('people',21)+'<div>'+d.name+'<p>'+(online?.active?d.delegate:'Local player')+' · 2 for 2</p></div>Swap '+icon('next',17)+'</button>':'<button class="dealer" data-cmd="offer:'+i+'">'+icon(i===4?'clinic':d.give,21)+'<div>'+d.name+'<p>Pay in '+d.take+'</p></div><span class="gain">'+(d.size?unit(d.give,d.size,'+'):d.give==='morale'?'Full':'Sold out')+'</span>'+icon('next',17)+'</button>').join('')+
+      v.council.map((d,i)=>i===v.active||!d.online||v.verified&&d.locked?'':!d.bot?'<button class="dealer" data-cmd="offer:'+i+'">'+icon('people',21)+'<div>'+d.name+'<p>'+(online?.active?d.delegate:'Local player')+' · 2 for 2</p></div>Swap '+icon('next',17)+'</button>':'<button class="dealer" data-cmd="offer:'+i+'">'+icon(i===4?'clinic':d.give,21)+'<div>'+d.name+'<p>Pay in '+d.take+'</p></div><span class="gain">'+(d.size?unit(d.give,d.size,'+'):d.give==='morale'?'Full':'Sold out')+'</span>'+icon('next',17)+'</button>').join('')+
       foot(action('furnace','Review furnace '+icon('right')));
   }
   const peer=v.council[district];
+  if(v.verified&&peer.locked)return heading('Exchange',peer.name,'This governor has sealed their dispatch.')+foot(action('trade','All districts'));
   if(!peer.bot)return action('trade',icon('back',15)+' All districts','link return')+
     heading('Direct trade',peer.name,'Offer two units for two in return. They must approve the swap. A refusal uses your daily bid.')+
     '<div class="row cap"><small>You send 2</small><span>'+v.stock[swapGive]+' in stock</span></div>'+resourceButtons('supply',swapGive)+
@@ -232,7 +235,7 @@ function trading(){
   return action('trade',icon('back',15)+' All districts','link return')+heading(d.trusted?'Trusted partner':'Daily exchange',d.name,'“'+d.voice+'”')+
     '<div class="note"><small>You receive</small><h3>'+unit(d.give,d.size,'+')+' '+d.give+'</h3></div><div class="row cap"><small>Your offer · '+d.take+'</small><span>'+v.stock[d.take]+' in stock</span></div>'+
     '<div class="amount">'+[1,2,3,4].map(n=>action('bid:'+n,unit(d.take,n),n===bid?'selected':'',n>max)).join('')+'</div>'+
-    '<p class="explain">'+(!d.size?(d.give==='morale'?'Your morale is already full.':'No supplies available.'):!max?'You have no '+d.take+' to offer.':'Their minimum is hidden, between 1 and 4. Pay your offer if accepted. A refusal costs only your daily bid.')+'</p>'+
+    '<p class="explain">'+(!d.size?(d.give==='morale'?'Your morale is already full.':'No supplies available.'):!max?'You have no '+d.take+' to offer.':v.verified?'Zama compares your encrypted bid to a hidden price of 1–4. A shortage or low bid leaves both stocks unchanged.':'Their minimum is hidden, between 1 and 4. Pay your offer if accepted. A refusal costs only your daily bid.')+'</p>'+
     foot(action('submit','Offer '+bid+' '+d.take+' '+icon('trade'),'primary',!d.size||bid>max));
 }
 function furnace(){
@@ -243,7 +246,7 @@ function furnace(){
   const riskText=(online?.active&&v.seatCount>1)||v.turn<v.seatCount?'Awaiting players':range[0]+send+Number(pledge)>=v.need?'Target covered':range[1]+send+Number(pledge)<v.need?'Short even at best':'At risk';
   const optional=pledge?Math.max(0,risk)+'–':'';
   return heading('Night '+two(v.day)+' &nbsp; / &nbsp; Council','Fire the furnace',''+v.council.filter(d=>d.online).length+' active districts need '+v.need+' energy. A miss costs 1 integrity and each district loses 3 people and 12 morale.')+
-    '<div class="note"><div class="row"><small>Other districts</small><b>'+(v.outlook==='Open'?'Orders hidden':v.outlook+' supply')+'</b></div><p>Estimated contribution &nbsp; '+range.join('–')+' energy</p></div>'+
+    '<div class="note"><div class="row"><small>Other districts</small><b>'+(v.outlook==='Open'?'Orders hidden':v.outlook+' supply')+'</b></div><p>'+(v.verified?'Possible supply':'Estimated contribution')+' &nbsp; '+range.join('–')+' energy</p></div>'+
     '<div class="row cap"><small>Send energy</small>'+unit('energy',v.stock.energy)+'</div>'+
     '<div class="amount">'+[0,1,2,3,4].map(n=>action('send:'+n,n,n===send?'selected':'',n>max)).join('')+'</div>'+
     '<label class="pledge"><input type="checkbox" id="pledge" '+(pledge?'checked':'')+' '+(canPledge?'':'disabled')+'><span>'+(v.pledge?'Pledge one extra if short':'Pledge already used')+'</span></label>'+
@@ -264,7 +267,7 @@ function report(){
   const lines=shared()?[['Furnace',r.status],['Districts online',v.council.filter(d=>d.online).length+' / 6'],...v.council.map(d=>[d.name,d.online?d.people+' people · '+d.morale+'%':'Offline'])]:[['Furnace',r.status],['Energy sent',r.amount+(r.extra?' + 1 pledged':'')],['Upkeep deficit',textList(r.missing)||'None'],['Vault losses',r.lost],['Other districts lost',r.othersLost+' people'],['Morale change',(r.mood>0?'+':'')+r.mood],['Energy remaining',v.stock.energy]];
   return heading('Night '+two(v.day)+' &nbsp; / &nbsp; '+(ending?'Winter ended':'Dispatch report'),ending?ending[0]:ok?'Heat restored':'Furnace strained',ending?ending[1]:ok?'The districts met the city target. The lift keeps moving.':'Combined supplies fell short. One furnace segment failed.')+
     '<div class="results">'+lines.map(([k,n])=>'<div class="row"><span>'+k+'</span><b>'+n+'</b></div>').join('')+'</div>'+
-    (v.players===1?action('cityReport','View all six districts '+icon('council'),'link statusReport'):'')+
+    (v.players===1&&!v.verified?action('cityReport','View all six districts '+icon('council'),'link statusReport'):'')+
     (r.pledge&&!r.extra?'<p class="fine">The city didn’t need your extra cell.</p>':'')+
     (ending?'<p class="explain">Full victory needs all six districts online and 2 energy, 20 people and 50 morale in the vault.</p>':'')+
     (online?.active?online.reportButtons():foot((ending?'<div class="replay">'+action('log','Winter log','secondary')+action('replay','Replay winter','secondary')+'</div>':action('log','Winter log','secondary'))+action(ending?'again':'next',ending?'New winter '+icon('restart'):'Start day '+(v.day+1)+' '+icon('right'))));
@@ -283,7 +286,7 @@ function modal(title,content){
 }
 function help(){
   modal('Survive five nights',`
-    <p>In solo you run the Seed Vault. In local play pass the screen after dispatch. Every district must stay online and the Seed Vault must finish with <b>2 energy, 20 people and 50 morale</b> to earn A New Dawn.</p>
+    <p>In solo you run the Seed Vault. ${onchain?'Other players claim districts from the room link.':'In local play pass the screen after dispatch.'} Every district must stay online and the Seed Vault must finish with <b>2 energy, 20 people and 50 morale</b> to earn A New Dawn.</p>
     <h3>01 &nbsp; Work two shifts</h3>
     <p>Select any two jobs, including the same job twice. The stock at the top belongs to you. Each night usually takes 3 food, 2 water and 1 energy for heating. Insulation saves 1 energy every night. After a furnace miss, you can spend a shift and 3 materials to restore 1 integrity once per winter. Check the morning bulletin for changes.</p>
     <h3>02 &nbsp; Make a trade</h3>
@@ -291,7 +294,7 @@ function help(){
     <h3>03 &nbsp; Share the burden</h3>
     <p>Choose 0–4 energy for the furnace. Your estimate covers the other five districts together. Once per winter, pledge an extra cell if needed. The pledge expires that night. Dispatch takes fuel before heating and ends the day.</p>
     <p>Meeting demand restores 3 morale. A miss costs 1 integrity, 3 people and 12 morale. Each missing unit of upkeep costs 2 more people and 8 morale. A district with zero residents or morale shuts down. Losing the vault or the last furnace segment ends the winter. Pledges are drawn only as needed in rotating player order.</p>
-    <h3>Play modes</h3><p>Local games save in this browser. In online rooms plan together, lock your orders, then ready up after the report. The host server stores room state in memory. No Zama encryption. Music adapts bars 1–11 of J. S. Bach’s Prelude in C major, BWV 846 (Kroll edition, 1866).</p>
+    <h3>Winter records</h3><p>${onchain?online.network+'. Each action settles onchain. After dispatch, one governor verifies the night. Reopen the link with your account to resume. Decisions are final.':'Local games save in this browser. Online rooms use a temporary server and plaintext orders.'} Music adapts bars 1–11 of J. S. Bach’s Prelude in C major, BWV 846 (Kroll edition, 1866).</p>
     `+action('close','Got it '+icon('check')));
 }
 function go(nextTab){
@@ -361,7 +364,7 @@ function command(cmd){
     case 'submit':submit({type:'trade',district,bid});undo=null;break;
     case 'furnace':
       if(tab!=='furnace'){
-        send=Math.min(v.stock.energy,Math.max(0,Math.min(4,v.players>1?Math.ceil(v.need/v.council.filter(d=>d.online).length):v.need-v.range[0])));
+        send=Math.min(v.stock.energy,Math.max(0,Math.min(4,v.players>1||v.verified?Math.ceil(v.need/v.council.filter(d=>d.online).length):v.need-v.range[0])));
         pledge=false;
       }
       go('furnace');break;
@@ -375,7 +378,8 @@ function command(cmd){
         (skipped?'<p>You will forfeit '+skipped+'.</p>':'')+
         (Object.keys(short).length?'<p class="danger">Possible shortage of '+textList(short)+'. People and morale are at risk.</p>':'')+
         (v.active===5&&v.day===5&&after.energy-v.cost.energy<2?'<p class="danger">The seed bank may lose power.</p>':'')+
-        action('commit','Confirm dispatch '+icon('right'))+action('close','Go back','secondary'));
+        (v.verified?'<p>Zama encrypts your order and pledge. A signed night result determines losses.</p>':'')+
+        action('commit',v.verified?'Encrypt & dispatch '+icon('right'):'Confirm dispatch '+icon('right'))+action('close','Go back','secondary'));
     }
     case 'commit':$('modal').close();submit({type:'dispatch',amount:send,pledge});undo=null;district=-1;tab=v.report?'report':'work';window.scrollTo(0,0);if(!v.report)handoff();break;
   }

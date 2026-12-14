@@ -350,5 +350,5 @@
       jobs:s.report?[]:work({...s,...a}),cost:expense(s,a),temperature:temps[day-1],need:goal(s),event:s.weather[day-1],
       ...(s.report?{outlook:null}:outlook(s)),districts:council.slice(0,5)});
   }
-  root.Winter={create,act,view,names,resources};
+  root.Winter={create,act,view,names,resources, districtsAll,delegates,work,expense,goal,temps,forecast:[start,...events]};
 })(globalThis);

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const {ethers,fhevm} = require('hardhat');
 const {FhevmType} = require('@fhevm/hardhat-plugin');
 
-describe('ConfidentialFurnace', function(){
+describe('ConfidentialFurnace city', function(){
   let c,address,players;
   before(async()=>{
     players=await ethers.getSigners();
@@ -12,98 +12,111 @@ describe('ConfidentialFurnace', function(){
     await fhevm.assertCoprocessorInitialized(c,'ConfidentialFurnace');
   });
   async function open(n=6){
-    await (await c.open(players.slice(1,n).map(x=>x.address))).wait();
-    return c.count();
+    await (await c.open(n>1)).wait();
+    const id=await c.count();
+    if(n>1){
+      for(let i=1;i<n;i++)await c.connect(players[i]).join(id);
+      await c.begin(id);
+    }
+    return id;
   }
   async function order(id,night,i,n,pledge=false,account=players[i]){
     const input=fhevm.createEncryptedInput(address,account.address);
     const {handles,inputProof}=await input.add8(n).addBool(pledge).encrypt();
     return (await c.connect(account).dispatch(id,night,i,handles[0],handles[1],inputProof)).wait();
   }
-  async function reserve(id,i,signer=players[i]){
-    const d=await c.district(id,i);
-    return fhevm.userDecryptEuint(FhevmType.euint8,d.reserve,address,signer);
+  async function stock(id,i,k=0,signer=players[i]){
+    const d=(await c.city(id)).seats[i];
+    return fhevm.userDecryptEuint(FhevmType.euint8,d.stock[k],address,signer);
   }
   async function result(id){
-    const s=await c.status(id);
+    const s=await c.city(id);
     assert.equal(s.phase,2n);
-    const decoded=await fhevm.publicDecrypt([s.outcome]);
-    const steady=ethers.AbiCoder.defaultAbiCoder().decode(['bool'],decoded.abiEncodedClearValues)[0];
-    return {steady,proof:decoded.decryptionProof,night:s.night};
+    const decoded=await fhevm.publicDecrypt([...new Set(s.results)]);
+    const clear=decoded.abiEncodedClearValues;
+    const steady=ethers.AbiCoder.defaultAbiCoder().decode(['bool'],clear)[0];
+    return {steady,proof:decoded.decryptionProof,night:s.night,clear};
   }
   async function settle(id){
-    const {night,steady,proof}=await result(id);
-    await (await c.finalize(id,night,steady,proof)).wait();
+    const {night,steady,proof,clear}=await result(id);
+    await (await c.finalize(id,night,clear,proof)).wait();
     return steady;
   }
-  it('solo opens five bot seats, keeps reserve private and checks the public proof',async()=>{
+  it('solo opens five bot seats, keeps stock private and verifies the public proof',async()=>{
     const id=await open(1);
     await order(id,1,0,255);
-    assert.equal(await reserve(id,0),8n);
-    await assert.rejects(reserve(id,0,players[1]));
-    await assert.rejects(reserve(id,1,players[0]));
-    const {steady,proof}=await result(id);
-    await assert.rejects(c.finalize(id,1,!steady,proof));
-    await (await c.connect(players[2]).finalize(id,1,steady,proof)).wait();
-    assert.equal((await c.status(id)).night,2n);
-    await assert.rejects(c.finalize(id,1,steady,proof));
+    assert.equal(await stock(id,0),7n);
+    await assert.rejects(stock(id,0,0,players[1]));
+    await assert.rejects(stock(id,1,0,players[0]));
+    const {steady,proof,clear}=await result(id);
+    const fake=ethers.AbiCoder.defaultAbiCoder().encode(['bool'],[!steady])+clear.slice(66);
+    await assert.rejects(c.finalize(id,1,fake,proof));
+    await (await c.connect(players[2]).finalize(id,1,clear,proof)).wait();
+    assert.equal((await c.city(id)).night,2n);
+    await assert.rejects(c.finalize(id,1,clear,proof));
   });
-  it('closes the gap once in seat order, spends both offers, and rotates next night',async()=>{
+  it('closes the gap once in rotating order and consumes both pledges',async()=>{
     const id=await open();
     for(let i=5;i>=0;i--)await order(id,1,i,[1,1,1,2,2,2][i],i<2);
     assert.equal(await settle(id),true);
-    assert.equal(await reserve(id,0),10n);
-    assert.equal(await reserve(id,1),11n);
-    assert.equal(await fhevm.userDecryptEbool((await c.district(id,1)).unused,address,players[1]),false);
-    for(let i=0;i<6;i++)await order(id,2,i,[1,1,2,2,2,2][i],true);
-    assert.equal(await settle(id),true);
-    assert.equal(await reserve(id,1),10n);
-    assert.equal(await reserve(id,2),8n);
-    assert.equal(await reserve(id,3),8n);
+    assert.equal(await stock(id,0),9n);
+    assert.equal(await stock(id,1),10n);
+    const s=await c.city(id);
+    assert.equal(await fhevm.userDecryptEbool(s.seats[1].unused,address,players[1]),false);
+    await assert.rejects(fhevm.publicDecrypt([s.seats[0].stock[0]]));
   });
-  it('requires the named wallet, one dispatch per night and a valid council',async()=>{
-    await assert.rejects(c.open([players[0].address]));
-    await assert.rejects(c.open([ethers.ZeroAddress]));
+  it('rotates first pledge on night two, taking weather into account',async()=>{
+    const id=await open();
+    for(let i=0;i<6;i++)await order(id,1,i,2);
+    await settle(id);
+    const weather=Number((await c.city(id)).weather);
+    for(let i=0;i<6;i++)await order(id,2,i,i===0||i===1&&weather!==6?1:2,true);
+    assert.equal(await settle(id),true);
+    assert.equal(await stock(id,0),BigInt(weather===1?6:7));
+    assert.equal(await stock(id,1),BigInt(weather===1||weather===6?5:6));
+  });
+  it('requires membership, correct day, proof and single dispatch, then skips missing seats',async()=>{
     const id=await open(2);
+    await assert.rejects(c.join(id));
     await assert.rejects(c.dispatch(id,1,0,ethers.ZeroHash,ethers.ZeroHash,'0x'));
     await assert.rejects(order(id,1,0,1,false,players[1]));
     await assert.rejects(order(id,2,0,1));
     await order(id,1,0,1);
     await assert.rejects(order(id,1,0,1));
-    await assert.rejects(c.closeAfterTimeout(id));
+    await assert.rejects(c.work(id,1,0,1));
+    await assert.rejects(c.closeAfterTimeout(id,1));
     await ethers.provider.send('evm_increaseTime',[901]);
-    await (await c.closeAfterTimeout(id)).wait();
+    await c.closeAfterTimeout(id,1);
     await settle(id);
-    assert.equal(await reserve(id,1),12n);
+    assert.equal(await stock(id,1),11n);
   });
-  it('runs five nights, caps depleted reserves, and seals the final result',async()=>{
+  it('pays for one city repair before applying the next failure',async()=>{
     const id=await open();
-    for(let night=1;night<=5;night++){
-      for(let i=0;i<6;i++)await order(id,night,i,4);
-      assert.equal(await settle(id),night<=3);
-    }
-    const s=await c.status(id);
-    assert.equal(s.phase,3n);
-    assert.equal(s.integrity,1n);
-    assert.equal(await reserve(id,0),0n);
-    await assert.rejects(order(id,5,0,1));
-  });
-  it('rotates priority to seat one on night two and never publicly opens a reserve',async()=>{
-    const id=await open();
-    for(let i=0;i<6;i++)await order(id,1,i,2);
-    await settle(id);
-    for(let i=0;i<6;i++)await order(id,2,i,i<2?1:2,true);
-    await settle(id);
-    assert.equal(await reserve(id,0),9n);
-    assert.equal(await reserve(id,1),8n);
-    await assert.rejects(fhevm.publicDecrypt([(await c.district(id,0)).reserve]));
-  });
-  it('ends a winter immediately after its third furnace failure',async()=>{
-    const id=await open();
-    for(let night=1;night<=3;night++){
+    for(let night=1;night<=4;night++){
+      if(night===2){
+        await c.work(id,night,0,6);
+        await assert.rejects(c.connect(players[1]).work(id,night,1,6));
+      }
+      if(night===3)await assert.rejects(c.work(id,night,0,6));
       for(let i=0;i<6;i++)await order(id,night,i,0);
       assert.equal(await settle(id),false);
+      assert.equal((await c.city(id)).integrity,BigInt(night===1?2:4-night));
     }
-    assert.equal((await c.status(id)).phase,3n);
+    assert.equal((await c.city(id)).ending,1n);
+  });
+  it('runs five nights, caps depleted stocks and tests seeds after heating',async()=>{
+    const id=await open();
+    for(let night=1;night<=5;night++){
+      if(night===1){await c.work(id,1,0,0);await c.work(id,1,0,1)}
+      if(night===2)await c.work(id,2,0,4);
+      if(night===3)for(let i=1;i<=3;i++)await c.connect(players[i]).work(id,night,i,2);
+      for(let i=0;i<6;i++)await order(id,night,i,4);
+      await settle(id);
+    }
+    const s=await c.city(id);
+    assert.equal(s.phase,3n);
+    assert.equal(s.ending,3n);
+    assert.equal(await stock(id,0),0n);
+    await assert.rejects(order(id,5,0,1));
   });
 });

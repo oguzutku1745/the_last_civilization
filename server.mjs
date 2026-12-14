@@ -7,11 +7,12 @@ import {addFurnace} from './zama/serve.mjs';
 const types={png:'image/png',ttf:'font/ttf',js:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',css:'text/css; charset=utf-8'};
 const published=['index.html','style.css','engine.js','atmosphere.js','game.js','online.js',
   'assets/city.png','assets/body.ttf','assets/display.ttf','assets/medium.ttf','design/shaft/booth.png','design/shaft/dark.png'];
-export function makeServer(){
+export function makeServer(dev=null){
   const rooms=new Map();
   const assets=new Map(published.map(file=>['/'+file,{data:readFileSync(new URL(file,import.meta.url)),type:types[file.split('.').at(-1)]}]));
   assets.set('/',assets.get('/index.html'));
-  addFurnace(assets,process.env.FURNACE_ADDRESS);
+  const address=process.env.FURNACE_ADDRESS;
+  addFurnace(assets,address,!!dev);
   const server=createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','no-referrer');
@@ -28,7 +29,8 @@ export function makeServer(){
         'cache-control':asset.type.startsWith('image/')||asset.type.startsWith('font/')?'public, max-age=3600':'no-cache'});
       return res.end(asset.data);
     }
-    if(req.method!=='POST'||path!=='/room'||!req.headers['content-type']?.startsWith('application/json'))return reply(404,{error:'Unknown request.'});
+    if(dev&&path==='/local-chain')return dev(req,reply);
+    if(dev||address||req.method!=='POST'||path!=='/room'||!req.headers['content-type']?.startsWith('application/json'))return reply(404,{error:'Unknown request.'});
     try{
       let body='';
       req.setEncoding('utf8');

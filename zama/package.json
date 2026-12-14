@@ -2,6 +2,7 @@
   "name": "last-civilization-zama",
   "private": true,
   "scripts": {
+    "dev": "hardhat test scripts/dev.js",
     "compile": "hardhat compile",
     "test": "hardhat test",
     "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia"
