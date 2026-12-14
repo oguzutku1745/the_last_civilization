@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {Room} from './rooms.mjs';
 import {addFurnace,sepolia} from './zama/serve.mjs';
+import {addDocs} from './docs/render.mjs';
 
 const types={png:'image/png',ttf:'font/ttf',js:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',css:'text/css; charset=utf-8'};
 const published=['index.html','style.css','engine.js','atmosphere.js','game.js','online.js',
@@ -11,6 +12,7 @@ export function gameAssets(address,local=false){
   const assets=new Map(published.map(file=>['/'+file,{data:readFileSync(new URL(file,import.meta.url)),type:types[file.split('.').at(-1)]}]));
   assets.set('/',assets.get('/index.html'));
   addFurnace(assets,address,local);
+  addDocs(assets,sepolia);
   return assets;
 }
 
@@ -27,7 +29,8 @@ export function makeServer(dev=null,address=process.env.FURNACE_ADDRESS||sepolia
     };
     const path=req.url.split('?')[0];
     if(req.method==='GET'||req.method==='HEAD'){
-      const asset=assets.get(path);
+      const asset=assets.get(path)??(/^\/docs(?:\/[a-z-]+)?\/?$/.test(path)
+        ? assets.get(path.replace(/\/$/,'')+'/index.html') : undefined);
       if(!asset)return reply(404,{error:'No such page.'});
       res.writeHead(200,{'content-type':asset.type,'content-length':asset.data.length,
         'cache-control':asset.type.startsWith('image/')||asset.type.startsWith('font/')?'public, max-age=3600':'no-cache'});
