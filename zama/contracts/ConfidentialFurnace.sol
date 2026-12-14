@@ -17,6 +17,7 @@ contract ConfidentialFurnace is ZamaEthereumConfig {
         uint8 people;
         uint8 morale;
         uint8 lost;
+        uint8 shortfall;
         uint8 shifts;
         uint8 contact;
         uint8 trade;
@@ -27,6 +28,9 @@ contract ConfidentialFurnace is ZamaEthereumConfig {
         euint8[5] stock;
         ebool unused;
         ebool eligible;
+        euint8 shipment;
+        ebool offered;
+        ebool drawn;
         ebool insulated;
         ebool accepted;
         ebool delivered;
@@ -268,6 +272,11 @@ contract ConfidentialFurnace is ZamaEthereumConfig {
         require(inputProof.length > 0);
         euint8 base = FHE.min(FHE.min(FHE.fromExternal(amount,inputProof),4),d.stock[0]);
         ebool offer = FHE.and(d.unused,FHE.fromExternal(pledge,inputProof));
+        // The governor can recover their own dispatch receipt after a reload.
+        d.shipment = base;
+        FHE.allowThis(base);
+        FHE.allow(base,d.governor);
+        d.offered = _own(d,offer);
         d.eligible = FHE.and(offer,FHE.and(FHE.lt(base,4),FHE.gt(d.stock[0],base)));
         FHE.allowThis(d.eligible);
         d.unused = _own(d,FHE.and(d.unused,FHE.not(offer)));
@@ -312,7 +321,8 @@ contract ConfidentialFurnace is ZamaEthereumConfig {
         for (uint8 j; j < w.humans; ++j) {
             District storage d = w.seats[(j+w.night-1)%w.humans];
             if (d.sentOn != w.night) continue;
-            euint8 extra = FHE.asEuint8(FHE.and(d.eligible,FHE.lt(total,need)));
+            d.drawn = _own(d,FHE.and(d.eligible,FHE.lt(total,need)));
+            euint8 extra = FHE.asEuint8(d.drawn);
             _pay(d,0,extra);
             total = FHE.add(total,extra);
         }
@@ -364,11 +374,12 @@ contract ConfidentialFurnace is ZamaEthereumConfig {
         for (uint8 i; i < 6; ++i) {
             District storage d = w.seats[i];
             d.lost = 0;
+            d.shortfall = values[3+i];
             if (_alive(d)) {
-                uint8 left = _minus(d.people,(steady ? 0 : 3)+2*values[3+i]);
+                uint8 left = _minus(d.people,(steady ? 0 : 3)+2*d.shortfall);
                 d.lost = d.people-left;
                 d.people = left;
-                d.morale = _minus(values[9+i]+(steady ? 3 : 0),(steady ? 0 : 12)+8*values[3+i]);
+                d.morale = _minus(values[9+i]+(steady ? 3 : 0),(steady ? 0 : 12)+8*d.shortfall);
                 if (d.morale > 100) d.morale = 100;
             }
             if (!_alive(d)) all = false;

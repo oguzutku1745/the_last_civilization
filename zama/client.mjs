@@ -61,6 +61,11 @@ export function furnaceClient(contract, signer, sdk, ethers) {
     const d=s.mine;
     const fields={...Object.fromEntries([...resources,'morale'].map((k,i)=>[k,d.stock[i]])),
       pledge:d.unused,insulated:d.insulated};
+    if(d.sentOn&&(Number(d.sentOn)<s.night||s.phase===3)){
+      fields.shipment=d.shipment;
+      fields.offered=d.offered;
+      fields.drawn=d.drawn;
+    }
     if(d.trade&&!d.pending)fields.accepted=d.accepted;
     if(d.contact)fields.delivered=d.delivered;
     const key=JSON.stringify([s.account,fields]);
@@ -79,7 +84,7 @@ export function furnaceClient(contract, signer, sdk, ethers) {
     const result=await sdk.userDecrypt(handles,pair.privateKey,pair.publicKey,signature,[address],s.account,session.start,1);
     const values={};
     for(const [k,h] of Object.entries(fields)){
-      const numeric=resources.includes(k)||k==='morale';
+      const numeric=resources.includes(k)||k==='morale'||k==='shipment';
       if(typeof result[h]!== (numeric?'bigint':'boolean'))throw Error('Incomplete private inventory. Retry shortly.');
       values[k]=numeric?Number(result[h]):result[h];
     }

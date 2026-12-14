@@ -45,7 +45,15 @@ export function cityView(s,privateData,showReport=false) {
   }
   const log=[...news,...history.slice().reverse().map(r=>({day:r.day,title:'Furnace · '+r.status,body:'Night result verified onchain.'}))];
   const max=council.reduce((sum,d,i)=>sum+(i===active||!d.online?0:d.bot&&!c.seats[(i+1)%6].rallied?3:4),0);
-  if(report)report.impact='Night verified. The city lost '+council.reduce((n,d)=>n+d.lost,0)+' residents.';
+  if(report){
+    const dispatched=Number(a.sentOn)===day;
+    report.amount=dispatched?privateData.shipment:0;
+    report.extra=dispatched&&privateData.drawn?1:0;
+    report.pledge=dispatched&&privateData.offered;
+    report.shortfall=Number(a.shortfall);
+    report.impact='Night verified. The city lost '+council.reduce((n,d)=>n+d.lost,0)+' residents.';
+    if(!dispatched)report.impact+=' Your district did not dispatch.';
+  }
   return {...base,active,players,people:Number(a.people),pledge,council,districts:council.slice(0,5),contact,trade,
     history,report,ended,news,log,turn:seat+1,seatCount:Number(c.required),temperature:temps[day-1],event,
     jobs:work(base),cost:expense(base),need:goal(base),outlook:'Open',range:[0,max],verified:true};

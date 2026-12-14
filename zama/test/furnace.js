@@ -23,7 +23,13 @@ describe('ConfidentialFurnace city', function(){
   async function order(id,night,i,n,pledge=false,account=players[i]){
     const input=fhevm.createEncryptedInput(address,account.address);
     const {handles,inputProof}=await input.add8(n).addBool(pledge).encrypt();
-    return (await c.connect(account).dispatch(id,night,i,handles[0],handles[1],inputProof)).wait();
+    const receipt=await (await c.connect(account).dispatch(id,night,i,handles[0],handles[1],inputProof)).wait();
+    // Includes both the solo bot loop and the six-wallet rotating pledge path.
+    const {globalHCU,maxHCUDepth}=fhevm.computeTransactionHCU(receipt);
+    if(process.env.SHOW_COST && globalHCU>10000000)console.log(receipt.gasUsed,globalHCU,maxHCUDepth);
+    assert.ok(globalHCU<=20_000_000&&maxHCUDepth<=5_000_000);
+    assert.ok(receipt.gasUsed<16_777_216n);
+    return receipt;
   }
   async function stock(id,i,k=0,signer=players[i]){
     const d=(await c.city(id)).seats[i];

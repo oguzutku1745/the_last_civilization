@@ -147,7 +147,7 @@ function world(){
   if(cockpit){
     const src='design/shaft/'+(dark?'dark':'booth')+'.png';
     if($('cockpit').firstElementChild.getAttribute('src')!==src)$('cockpit').firstElementChild.src=src;
-    $('readout').innerHTML='<div><small>'+ (shared()?'Council report':'Station '+two(v.active+1)+' &nbsp; / &nbsp; '+v.council[v.active].name)+'</small><strong>'+(v.report?'Furnace '+v.report.status:'Dispatch console')+'</strong></div><div class="reserve" '+(shared()?'hidden':'')+'><small>Energy reserve &nbsp; '+v.stock.energy+'</small><div class="cells">'+Array.from({length:Math.min(24,v.stock.energy||0)},(_,i)=>{
+    $('readout').innerHTML='<div><small>'+ (v.verified&&v.report?'Private report':shared()?'Council report':'Station '+two(v.active+1)+' &nbsp; / &nbsp; '+v.council[v.active].name)+'</small><strong>'+(v.report?'Furnace '+v.report.status:'Dispatch console')+'</strong></div><div class="reserve" '+(shared()?'hidden':'')+'><small>Energy reserve &nbsp; '+v.stock.energy+'</small><div class="cells">'+Array.from({length:Math.min(24,v.stock.energy||0)},(_,i)=>{
       if(i>=4||v.report||online?.blocked)return '<i></i>';
       const n=send===i+1?i:i+1;
       return '<button class="'+(i<send?'sent':i===send&&pledge?'maybe':'')+'" data-cmd="send:'+n+'" aria-label="Set dispatch to '+n+'" title="Send '+n+'"></button>';
@@ -264,10 +264,13 @@ const endings={
 };
 function report(){
   const r=v.report,ending=endings[v.ended],ok=r.status==='Steady';
-  const lines=shared()?[['Furnace',r.status],['Districts online',v.council.filter(d=>d.online).length+' / 6'],...v.council.map(d=>[d.name,d.online?d.people+' people · '+d.morale+'%':'Offline'])]:[['Furnace',r.status],['Energy sent',r.amount+(r.extra?' + 1 pledged':'')],['Upkeep deficit',textList(r.missing)||'None'],['Vault losses',r.lost],['Other districts lost',r.othersLost+' people'],['Morale change',(r.mood>0?'+':'')+r.mood],['Energy remaining',v.stock.energy]];
-  return heading('Night '+two(v.day)+' &nbsp; / &nbsp; '+(ending?'Winter ended':'Dispatch report'),ending?ending[0]:ok?'Heat restored':'Furnace strained',ending?ending[1]:ok?'The districts met the city target. The lift keeps moving.':'Combined supplies fell short. One furnace segment failed.')+
+  const personal=[['Your shipment',r.amount+(r.extra?' + 1 pledged':'')],['Your energy',v.stock.energy],
+    ['Upkeep deficit',r.shortfall||'None'],['Your losses',v.council[v.active].lost],
+    ['Districts online',v.council.filter(d=>d.online).length+' / 6']];
+  const lines=v.verified?personal:shared()?[['Furnace',r.status],['Districts online',v.council.filter(d=>d.online).length+' / 6'],...v.council.map(d=>[d.name,d.online?d.people+' people · '+d.morale+'%':'Offline'])]:[['Furnace',r.status],['Energy sent',r.amount+(r.extra?' + 1 pledged':'')],['Upkeep deficit',textList(r.missing)||'None'],['Vault losses',r.lost],['Other districts lost',r.othersLost+' people'],['Morale change',(r.mood>0?'+':'')+r.mood],['Energy remaining',v.stock.energy]];
+  return heading('Night '+two(v.day)+' &nbsp; / &nbsp; '+(v.verified?'Verified · ':'')+(ending?'Winter ended':'Dispatch report'),ending?ending[0]:ok?'Heat restored':'Furnace strained',ending?ending[1]:ok?'The districts met the city target. The lift keeps moving.':'Combined supplies fell short. One furnace segment failed.')+
     '<div class="results">'+lines.map(([k,n])=>'<div class="row"><span>'+k+'</span><b>'+n+'</b></div>').join('')+'</div>'+
-    (v.players===1&&!v.verified?action('cityReport','View all six districts '+icon('council'),'link statusReport'):'')+
+    (v.players===1||v.verified?action('cityReport','View all six districts '+icon('council'),'link statusReport'):'')+
     (r.pledge&&!r.extra?'<p class="fine">The city didn’t need your extra cell.</p>':'')+
     (ending?'<p class="explain">Full victory needs all six districts online and 2 energy, 20 people and 50 morale in the vault.</p>':'')+
     (online?.active?online.reportButtons():foot((ending?'<div class="replay">'+action('log','Winter log','secondary')+action('replay','Replay winter','secondary')+'</div>':action('log','Winter log','secondary'))+action(ending?'again':'next',ending?'New winter '+icon('restart'):'Start day '+(v.day+1)+' '+icon('right'))));
