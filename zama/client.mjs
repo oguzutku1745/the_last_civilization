@@ -27,6 +27,15 @@ export function furnaceClient(contract, signer, sdk, ethers) {
     return event.args.id;
   }
   async function order(s,o) {
+    if(o.type==='reinforce'){
+      if(s.phase!==6||!s.mine||Number(s.mine.sentOn)!==s.night||Number(s.mine.respondedOn)===s.night)
+        throw Error('No open emergency order for this wallet.');
+      if(!Number.isInteger(o.amount)||o.amount<0||o.amount>2)throw Error('Choose zero to two extra cells.');
+      const input=sdk.createEncryptedInput(await contract.getAddress(),s.account);
+      input.add8(o.amount);
+      const {handles,inputProof}=await input.encrypt();
+      return confirmed(contract.reinforce(s.id,s.night,s.seat,handles[0],inputProof));
+    }
     if(s.phase!==1||s.seat<0||s.locked)throw Error('No open order for this wallet.');
     const args=[s.id,s.night,s.seat],peer=chainSeat(o.district);
     switch(o.type){
@@ -50,6 +59,12 @@ export function furnaceClient(contract, signer, sdk, ethers) {
     const {handles,inputProof}=await input.encrypt();
     return confirmed(contract.dispatch(...args,handles[0],handles[1],inputProof));
   }
+  async function verifyRisk(s) {
+    if(s.phase!==5)throw Error('No pending furnace assessment.');
+    const {abiEncodedClearValues,decryptionProof}=await sdk.publicDecrypt([s.city.riskHandle]);
+    const [band]=ethers.AbiCoder.defaultAbiCoder().decode(['uint8'],abiEncodedClearValues);
+    return confirmed(contract.verifyRisk(s.id,s.night,band,decryptionProof));
+  }
   async function finalize(s) {
     if(s.phase!==2)throw Error('No outstanding heat proof.');
     const {abiEncodedClearValues,decryptionProof}=await sdk.publicDecrypt(unique(s.city.results));
@@ -61,10 +76,11 @@ export function furnaceClient(contract, signer, sdk, ethers) {
     const d=s.mine;
     const fields={...Object.fromEntries([...resources,'morale'].map((k,i)=>[k,d.stock[i]])),
       pledge:d.unused,insulated:d.insulated};
-    if(d.sentOn&&(Number(d.sentOn)<s.night||s.phase===3)){
+    if(d.sentOn&&(Number(d.sentOn)<s.night||s.phase===3||s.phase===6)){
       fields.shipment=d.shipment;
       fields.offered=d.offered;
-      fields.drawn=d.drawn;
+      if(Number(d.sentOn)<s.night||s.phase===3)fields.drawn=d.drawn;
+      if(d.respondedOn===d.sentOn)fields.reinforcement=d.reinforcement;
     }
     if(d.trade&&!d.pending)fields.accepted=d.accepted;
     if(d.contact)fields.delivered=d.delivered;
@@ -84,14 +100,14 @@ export function furnaceClient(contract, signer, sdk, ethers) {
     const result=await sdk.userDecrypt(handles,pair.privateKey,pair.publicKey,signature,[address],s.account,session.start,1);
     const values={};
     for(const [k,h] of Object.entries(fields)){
-      const numeric=resources.includes(k)||k==='morale'||k==='shipment';
+      const numeric=resources.includes(k)||k==='morale'||k==='shipment'||k==='reinforcement';
       if(typeof result[h]!== (numeric?'bigint':'boolean'))throw Error('Incomplete private inventory. Retry shortly.');
       values[k]=numeric?Number(result[h]):result[h];
     }
     cache={key,values};
     return values;
   }
-  return {snapshot,open,order,finalize,privateStatus,
+  return {snapshot,open,order,verifyRisk,finalize,privateStatus,
     join:id=>confirmed(contract.join(id)),begin:id=>confirmed(contract.begin(id)),
-    timeout:s=>confirmed(contract.closeAfterTimeout(s.id,s.night))};
+    timeout:s=>confirmed(s.phase===6?contract.closeEmergency(s.id,s.night):contract.closeAfterTimeout(s.id,s.night))};
 }

@@ -7,13 +7,16 @@ import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 /// The six districts share one city for five nights. Seat zero runs the Seed Vault.
 /// Resource indices are energy, food, water, materials. Slot four holds daytime morale.
 contract ConfidentialFurnace is ZamaEthereumConfig {
-    enum Phase { Missing, Planning, AwaitingProof, Finished, Lobby }
+    enum Phase { Missing, Planning, AwaitingProof, Finished, Lobby, AwaitingRisk, Emergency }
+    enum Risk { Unknown, Critical, AtRisk, Stable }
     enum Ending { None, Blackout, Deserted, Sacrifice, Survivors, Dawn }
     enum Job { Grow, Filter, Power, Recover, Insulate, Rest, Repair }
     enum Call { Give, Ask, Rally }
     struct District {
         address governor;
         uint8 sentOn;
+        uint8 respondedOn;
+        euint8 reinforcement;
         uint8 people;
         uint8 morale;
         uint8 lost;
@@ -43,6 +46,9 @@ contract ConfidentialFurnace is ZamaEthereumConfig {
         uint8 integrity;
         uint8 humans;
         uint8 submitted;
+        uint8 replies;
+        Risk[5] risks;
+        bytes32 riskHandle;
         uint8 required;
         uint8 weather;
         uint8 distress;
@@ -61,6 +67,7 @@ contract ConfidentialFurnace is ZamaEthereumConfig {
 
     event Opened(uint256 indexed id, address indexed creator);
     event Dispatched(uint256 indexed id, uint8 indexed night, address indexed governor);
+    event Assessed(uint256 indexed id, uint8 indexed night, Risk risk);
     event NightVerified(uint256 indexed id, uint8 indexed night, bool steady, uint8 integrity);
 
     function open(bool lobby) external returns (uint256 id) {
@@ -119,6 +126,8 @@ contract ConfidentialFurnace is ZamaEthereumConfig {
         w.phase = Phase.Planning;
         w.deadline = uint64(block.timestamp + 15 minutes);
         w.submitted = 0;
+        w.replies = 0;
+        w.riskHandle = bytes32(0);
         w.required = 0;
         w.repairer = 0;
         w.total = FHE.asEuint8(0);
@@ -286,12 +295,12 @@ contract ConfidentialFurnace is ZamaEthereumConfig {
         d.sentOn = night;
         ++w.submitted;
         emit Dispatched(id,night,msg.sender);
-        if (w.submitted == w.required) _resolve(w);
+        if (w.submitted == w.required) _assess(w);
     }
     function closeAfterTimeout(uint256 id,uint8 night) external {
         Winter storage w = winters[id];
         require(w.phase == Phase.Planning && w.night == night && block.timestamp >= w.deadline);
-        _resolve(w);
+        _assess(w);
     }
     function _consume(District storage d,uint8 k,euint8 cost) private returns (euint8) {
         euint8 paid = FHE.min(d.stock[k],cost);
@@ -306,8 +315,13 @@ contract ConfidentialFurnace is ZamaEthereumConfig {
         FHE.makePubliclyDecryptable(value);
         return euint8.unwrap(value);
     }
-    function _resolve(Winter storage w) private {
-        uint8 need = 9+w.night+(w.weather == 6 ? 1 : 0);
+    function _demand(Winter storage w) private view returns (uint8) {
+        return 9+w.night+(w.weather == 6 ? 1 : 0);
+    }
+
+    // Only the ternary category gets a public grant. No prefix, sum or individual shipment does.
+    function _assess(Winter storage w) private {
+        uint8 need = _demand(w);
         euint8 total = w.total;
         for (uint8 i = w.humans; i < 6; ++i) {
             District storage b = w.seats[i];
@@ -317,6 +331,73 @@ contract ConfidentialFurnace is ZamaEthereumConfig {
             _pay(b,0,gift);
             total = FHE.add(total,gift);
         }
+        w.total = total;
+        FHE.allowThis(total);
+        uint8 threshold = (need*7+9)/10; // round 70% up to the nearest whole cell
+        euint8 near = FHE.asEuint8(FHE.ge(total,threshold));
+        euint8 covered = FHE.asEuint8(FHE.ge(total,need));
+        w.riskHandle = _publish(FHE.add(FHE.add(near,covered),1));
+        w.phase = Phase.AwaitingRisk;
+    }
+
+    function verifyRisk(uint256 id,uint8 night,Risk risk,bytes calldata proof) external {
+        Winter storage w = winters[id];
+        require(w.phase == Phase.AwaitingRisk && w.night == night && risk != Risk.Unknown);
+        bytes32[] memory handles = new bytes32[](1);
+        handles[0] = w.riskHandle;
+        FHE.checkSignatures(handles,abi.encode(risk),proof);
+        w.risks[night-1] = risk;
+        emit Assessed(id,night,risk);
+        if (risk == Risk.Stable || w.submitted == 0) {
+            _resolve(w);
+            return;
+        }
+        w.phase = Phase.Emergency;
+        w.deadline = uint64(block.timestamp + 5 minutes);
+        // In a critical shortage each surviving bot may release one more cell,
+        // keeping two for its own heat. This never updates the public assessment.
+        if (risk == Risk.Critical) {
+            for (uint8 i=w.humans; i<6; ++i) {
+                District storage b = w.seats[i];
+                if (!_alive(b)) continue;
+                euint8 spare = FHE.sub(b.stock[0],FHE.min(b.stock[0],2));
+                euint8 gift = FHE.min(spare,FHE.randEuint8(2));
+                _pay(b,0,gift);
+                w.total = FHE.add(w.total,gift);
+            }
+            FHE.allowThis(w.total);
+        }
+    }
+
+    /// The same encrypted path handles holding back and sending aid.
+    function reinforce(uint256 id,uint8 night,uint8 seat,externalEuint8 amount,bytes calldata proof) external {
+        Winter storage w = winters[id];
+        require(w.phase == Phase.Emergency && w.night == night && block.timestamp < w.deadline);
+        require(seat < w.humans && proof.length > 0);
+        District storage d = w.seats[seat];
+        require(msg.sender == d.governor && d.sentOn == night && d.respondedOn != night);
+        euint8 available = FHE.sub(d.stock[0],FHE.asEuint8(d.eligible));
+        euint8 extra = FHE.min(available,FHE.min(FHE.fromExternal(amount,proof),2));
+        d.reinforcement = extra;
+        FHE.allowThis(extra);
+        FHE.allow(extra,d.governor);
+        d.respondedOn = night;
+        _pay(d,0,extra);
+        w.total = FHE.add(w.total,extra);
+        FHE.allowThis(w.total);
+        ++w.replies;
+        if (w.replies == w.submitted) _resolve(w);
+    }
+
+    function closeEmergency(uint256 id,uint8 night) external {
+        Winter storage w = winters[id];
+        require(w.phase == Phase.Emergency && w.night == night && block.timestamp >= w.deadline);
+        _resolve(w);
+    }
+
+    function _resolve(Winter storage w) private {
+        uint8 need = _demand(w);
+        euint8 total = w.total;
         // Rotate the first pledge. Missing wallets abstain, including after a timeout.
         for (uint8 j; j < w.humans; ++j) {
             District storage d = w.seats[(j+w.night-1)%w.humans];

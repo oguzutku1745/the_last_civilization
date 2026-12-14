@@ -30,6 +30,10 @@ describe('City controls and verified reports',function(){
         const amount=n===1?[1,1,1,2,2,2][i]:n===2?2:3;
         await wallet.order(await wallet.snapshot(id),{type:'dispatch',amount,pledge:n===1&&i<2});
       }
+      await host.verifyRisk(await host.snapshot(id));
+      if((await host.snapshot(id)).phase===6){
+        for(const wallet of clients)await wallet.order(await wallet.snapshot(id),{type:'reinforce',amount:0});
+      }
       await host.finalize(await host.snapshot(id));
       const view=await screen(host,true);
       assert.equal(view.report.day,n);
@@ -52,6 +56,51 @@ describe('City controls and verified reports',function(){
       }
     }
   });
+  it('recovers the initial band and private reinforcement from a fresh browser client',async()=>{
+    const [{cityView},{furnaceClient},signers,contract]=await Promise.all([
+      import('../view.mjs'),import('../client.mjs'),ethers.getSigners(),ethers.deployContract('ConfidentialFurnace')
+    ]);
+    await contract.waitForDeployment();
+    const connect=i=>furnaceClient(contract.connect(signers[i]),signers[i],fhevm,ethers);
+    const host=connect(0),id=await host.open(true);
+    for(let i=1;i<6;i++)await connect(i).join(id);
+    await host.begin(id);
+    const screen=async(i,report=false)=>{
+      const client=connect(i),state=await client.snapshot(id);
+      return cityView(state,await client.privateStatus(state),report);
+    };
+    for(let i=0;i<6;i++){
+      const wallet=connect(i);
+      await wallet.order(await wallet.snapshot(id),{type:'dispatch',amount:i<2?2:1,pledge:i===0});
+    }
+    const before=await host.snapshot(id);
+    assert.equal(before.phase,5);
+    assert.equal((await screen(0)).risk,null);
+    await host.verifyRisk(before);
+    const alert=await screen(0);
+    assert.equal(alert.risk,'At risk');
+    assert.equal(alert.held,1);
+    assert.equal(alert.canRespond,true);
+    await assert.rejects(host.order(await host.snapshot(id),{type:'reinforce',amount:3}));
+    for(let i=0;i<6;i++){
+      const wallet=connect(i);
+      await wallet.order(await wallet.snapshot(id),{type:'reinforce',amount:i===0?2:0});
+      if(!i){
+        const reload=await screen(0);
+        assert.equal(reload.canRespond,false);
+        assert.equal(reload.aid,2);
+        assert.equal((await screen(1)).aid,null);
+      }
+    }
+    await host.finalize(await host.snapshot(id));
+    const {report,stock}=await screen(0,true);
+    assert.equal(report.risk,'At risk');
+    assert.equal(report.aid,2);
+    assert.equal(report.extra,0);
+    assert.equal(report.status,'Steady');
+    assert.equal(stock.energy,7);
+    assert.equal((await screen(0)).risk,null);
+  });
   it('serves the wallet transport on the main menu and disables plaintext room orders',async()=>{
     const {makeServer}=await import('../../server.mjs');
     const previous=process.env.FURNACE_ADDRESS;
@@ -71,7 +120,9 @@ describe('City controls and verified reports',function(){
       assert.equal(config.chainId,11155111);
       assert.equal(config.address,ethers.getAddress(deployment.address));
       assert.equal(config.runtimeHash,deployment.runtimeHash);
-      assert.equal(config.runtimeHash,ethers.keccak256(require('../artifacts/contracts/ConfidentialFurnace.sol/ConfidentialFurnace.json').deployedBytecode));
+      const v1=require('../deployments/v1.json');
+      if(config.address===v1.address)assert.deepEqual(config.abi,v1.abi);
+      else assert.equal(config.runtimeHash,ethers.keccak256(require('../artifacts/contracts/ConfidentialFurnace.sol/ConfidentialFurnace.json').deployedBytecode));
       assert.match(index.text,/data-furnace="sepolia"/);
       assert.match(entry.text,/client\.order/);
       assert.deepEqual([room.status,legacy.status,mock.status],[404,404,404]);

@@ -15,7 +15,8 @@ module.exports = {
     optimizer: {enabled: true, runs: 200}, evmVersion: 'cancun', viaIR: true
   }},
   networks: {
-    hardhat: {chainId: 31337},
+    // Several local orders can mine in a second. Keep deadlines in step with the browser.
+    hardhat: {chainId: 31337, allowBlocksWithSameTimestamp: true},
     ...(process.env.SEPOLIA_RPC_URL ? {sepolia: {
       chainId: 11155111, url: process.env.SEPOLIA_RPC_URL,
       accounts: process.env.SEPOLIA_DEPLOYER_KEY ? [process.env.SEPOLIA_DEPLOYER_KEY] : []

@@ -147,7 +147,7 @@ function world(){
   if(cockpit){
     const src='design/shaft/'+(dark?'dark':'booth')+'.png';
     if($('cockpit').firstElementChild.getAttribute('src')!==src)$('cockpit').firstElementChild.src=src;
-    $('readout').innerHTML='<div><small>'+ (v.verified&&v.report?'Private report':shared()?'Council report':'Station '+two(v.active+1)+' &nbsp; / &nbsp; '+v.council[v.active].name)+'</small><strong>'+(v.report?'Furnace '+v.report.status:'Dispatch console')+'</strong></div><div class="reserve" '+(shared()?'hidden':'')+'><small>Energy reserve &nbsp; '+v.stock.energy+'</small><div class="cells">'+Array.from({length:Math.min(24,v.stock.energy||0)},(_,i)=>{
+    $('readout').innerHTML='<div><small>'+ (v.verified&&v.report?'Private report':shared()?'Council report':'Station '+two(v.active+1)+' &nbsp; / &nbsp; '+v.council[v.active].name)+'</small><strong>'+(v.report?'Furnace '+v.report.status:v.emergency?'Emergency · '+v.risk:v.risk?'Initial · '+v.risk:'Dispatch console')+'</strong></div><div class="reserve" '+(shared()?'hidden':'')+'><small>Energy reserve &nbsp; '+v.stock.energy+'</small><div class="cells">'+Array.from({length:Math.min(24,v.stock.energy||0)},(_,i)=>{
       if(i>=4||v.report||online?.blocked)return '<i></i>';
       const n=send===i+1?i:i+1;
       return '<button class="'+(i<send?'sent':i===send&&pledge?'maybe':'')+'" data-cmd="send:'+n+'" aria-label="Set dispatch to '+n+'" title="Send '+n+'"></button>';
@@ -157,7 +157,7 @@ function world(){
   $('brief').innerHTML='<div class="briefrow"><div><small>Furnace integrity</small><div class="health">'+[0,1,2].map(n=>'<i class="'+(n<v.integrity?'lit':'')+'"></i>').join('')+'<b>'+v.integrity+' / 3</b></div></div>'+
     '<div><small>'+(v.report?'City demand':'Needed tonight')+'</small><div class="inline">'+icon('fire',19)+'<b>'+v.need+'</b> energy</div></div>'+
     '<div><small>District upkeep</small><div class="inline">'+units(v.cost)+'</div></div></div>'+
-    '<div class="ticker">'+icon('radio',18)+'<span>'+(v.report?v.report.impact||'Night '+v.day+' recorded.':damage?'Upkeep shortfall of '+damage+'. Restore supplies before dispatch.':tab==='furnace'?'Other districts keep their contributions private.':v.day===1&&v.actions===2&&!v.trade?'Select a district for its needs, aid and trade. Check Council for updates.':v.log[0].title+' — '+v.log[0].body)+'</span></div>';
+    '<div class="ticker">'+icon('radio',18)+'<span>'+(v.report?v.report.impact||'Night '+v.day+' recorded.':v.emergency?'One emergency decision per governor. The initial reading stays fixed.':v.risk?'Initial supply · '+v.risk+'. Waiting for the final night proof.':damage?'Upkeep shortfall of '+damage+'. Restore supplies before dispatch.':tab==='furnace'?'Other districts keep their contributions private.':v.day===1&&v.actions===2&&!v.trade?'Select a district for its needs, aid and trade. Check Council for updates.':v.log[0].title+' — '+v.log[0].body)+'</span></div>';
 }
 function nav(){
   return '<nav aria-label="Daily decisions">'+[['work','Work'],['council','Council'],['trade','Trade'],['furnace','Furnace']].map(([k,label])=>'<button data-cmd="'+k+'" '+(tab===k?'aria-current="page"':'')+'>'+icon(k==='furnace'?'fire':k,17)+label+'</button>').join('')+'</nav>';
@@ -243,15 +243,16 @@ function furnace(){
   const left=v.stock.energy-send-v.cost.energy;
   const risk=left-Number(pledge);
   const range=v.range;
-  const riskText=(online?.active&&v.seatCount>1)||v.turn<v.seatCount?'Awaiting players':range[0]+send+Number(pledge)>=v.need?'Target covered':range[1]+send+Number(pledge)<v.need?'Short even at best':'At risk';
+  const riskText=v.assessment?'Sealed until assessment':(online?.active&&v.seatCount>1)||v.turn<v.seatCount?'Awaiting players':range[0]+send+Number(pledge)>=v.need?'Target covered':range[1]+send+Number(pledge)<v.need?'Short even at best':'At risk';
   const optional=pledge?Math.max(0,risk)+'–':'';
   return heading('Night '+two(v.day)+' &nbsp; / &nbsp; '+(v.verified?online.network:'Council'),'Fire the furnace',''+v.council.filter(d=>d.online).length+' active districts need '+v.need+' energy. A miss costs 1 integrity and each district loses 3 people and 12 morale.')+
-    '<div class="note"><div class="row"><small>Other districts</small><b>'+(v.outlook==='Open'?'Orders hidden':v.outlook+' supply')+'</b></div><p>'+(v.verified?'Possible supply':'Estimated contribution')+' &nbsp; '+range.join('–')+' energy</p></div>'+
+    (v.assessment?'<div class="note"><small>Private dispatch</small><p>After everyone locks in, the furnace reports Critical, At risk or Stable. A shortage opens one emergency decision.</p></div>':
+    '<div class="note"><div class="row"><small>Other districts</small><b>'+(v.outlook==='Open'?'Orders hidden':v.outlook+' supply')+'</b></div><p>'+(v.verified?'Possible supply':'Estimated contribution')+' &nbsp; '+range.join('–')+' energy</p></div>')+
     '<div class="row cap"><small>Send energy</small>'+unit('energy',v.stock.energy)+'</div>'+
     '<div class="amount">'+[0,1,2,3,4].map(n=>action('send:'+n,n,n===send?'selected':'',n>max)).join('')+'</div>'+
     '<label class="pledge"><input type="checkbox" id="pledge" '+(pledge?'checked':'')+' '+(canPledge?'':'disabled')+'><span>'+(v.pledge?'Pledge one extra if short':'Pledge already used')+'</span></label>'+
-    '<p class="fine">One night per winter, even if unused. Maximum 4 cells in total.</p>'+
-    '<div class="projection"><div class="row"><span>City outlook</span><b class="'+(riskText==='Target covered'?'safe':'danger')+'">'+riskText+'</b></div><div class="row"><span>After heating</span><b>'+optional+Math.max(0,left)+' energy</b></div>'+
+    '<p class="fine">'+(v.assessment?'One pledge per winter. Up to 4 initial cells including the pledge.':'One night per winter, even if unused. Maximum 4 cells in total.')+'</p>'+
+    '<div class="projection"><div class="row"><span>City outlook</span><b class="'+(v.assessment?'':riskText==='Target covered'?'safe':'danger')+'">'+riskText+'</b></div><div class="row"><span>After heating</span><b>'+optional+Math.max(0,left)+' energy</b></div>'+
     '<p class="'+(risk<2?'danger':'')+'">'+(risk<0?'Heating may be short. Expect casualties.':v.active===5?'Keep 2 for the seeds by day 5.':'The Seed Vault needs 2 energy by day 5.')+'</p></div>'+
     foot((v.actions||!v.trade?'<p class="fine">Dispatch closes '+[v.actions?v.actions+' unused shift'+(v.actions>1?'s':''):'',!v.trade?'your daily trade':''].filter(Boolean).join(' and ')+'.</p>':'')+action('dispatch','Dispatch '+send+(pledge?' + pledge':'')+(online?.active?' & lock ':v.turn<v.seatCount?' & pass ':' & end day ')+icon('right')));
 }
@@ -264,7 +265,8 @@ const endings={
 };
 function report(){
   const r=v.report,ending=endings[v.ended],ok=r.status==='Steady';
-  const personal=[['Your shipment',r.amount+(r.extra?' + 1 pledged':'')],['Your energy',v.stock.energy],
+  const personal=[...(r.risk?[['Initial supply',r.risk]]:[]),
+    ['Your shipment',String(r.amount)+(r.aid?' + '+r.aid+' emergency':'')+(r.extra?' + 1 pledged':'')],['Your energy',v.stock.energy],
     ['Upkeep deficit',r.shortfall||'None'],['Your losses',v.council[v.active].lost],
     ['Districts online',v.council.filter(d=>d.online).length+' / 6']];
   const lines=v.verified?personal:shared()?[['Furnace',r.status],['Districts online',v.council.filter(d=>d.online).length+' / 6'],...v.council.map(d=>[d.name,d.online?d.people+' people · '+d.morale+'%':'Offline'])]:[['Furnace',r.status],['Energy sent',r.amount+(r.extra?' + 1 pledged':'')],['Upkeep deficit',textList(r.missing)||'None'],['Vault losses',r.lost],['Other districts lost',r.othersLost+' people'],['Morale change',(r.mood>0?'+':'')+r.mood],['Energy remaining',v.stock.energy]];
@@ -295,7 +297,8 @@ function help(){
     <h3>02 &nbsp; Make a trade</h3>
     <p>The Council shows all districts. Use one radio action per day to send supplies, request spare stock or rally a governor. Use Trade to swap two units with another human by mutual consent. You can also bid at computer districts. Each governor has a minimum price of 1–4. You pay what you bid. A failed bid uses today's trading turn. Trading builds trust and can change what a district has left for the city.</p>
     <h3>03 &nbsp; Share the burden</h3>
-    <p>Choose 0–4 energy for the furnace. Your estimate covers the other five districts together. Once per winter, pledge an extra cell if needed. The pledge expires that night. Dispatch takes fuel before heating and ends the day.</p>
+    <p>Choose 0–4 energy for the furnace. ${onchain?'Orders stay encrypted.':'Your estimate covers the other five districts together.'} Once per winter, pledge an extra cell if needed. The pledge expires that night. Dispatch takes fuel before heating and ends the day.</p>
+    ${v.assessment?'<h3>04 &nbsp; Emergency fuel</h3><p>Verify the initial supply once. Stable means demand is met. At risk means at least 70% but below target. Critical means under 70%. In a shortage you have five minutes to privately send 0–2 additional cells. Critical districts can also get bot support. Emergency shipments are spent immediately. Conditional pledges are drawn last.</p>':''}
     <p>Meeting demand restores 3 morale. A miss costs 1 integrity, 3 people and 12 morale. Each missing unit of upkeep costs 2 more people and 8 morale. A district with zero residents or morale shuts down. Losing the vault or the last furnace segment ends the winter. Pledges are drawn only as needed in rotating player order.</p>
     <h3>Winter records</h3><p>${onchain?online.network+'. Each action settles onchain. After dispatch, one governor verifies the night. Reopen the link with your account to resume. Decisions are final.':'Local games save in this browser. Online rooms use a temporary server and plaintext orders.'} Music adapts bars 1–11 of J. S. Bach’s Prelude in C major, BWV 846 (Kroll edition, 1866).</p>
     `+action('close','Got it '+icon('check')));
@@ -377,7 +380,7 @@ function command(cmd){
       const after={...v.stock,energy:v.stock.energy-send-Number(pledge)};
       for(const [k,n] of Object.entries(v.cost))if(n>after[k])short[k]=n-after[k];
       const skipped=[!v.contact?'one radio call':'',v.actions?v.actions+' shift'+(v.actions===1?'':'s'):'',v.trade?'':'one trade'].filter(Boolean).join(', ');
-      return modal(online?.active||v.turn<v.seatCount?'Lock your turn?':'End day '+v.day+'?', '<p>Send <b>'+send+' energy</b>'+(pledge?' and pledge one more if short':'')+' to the furnace. Tonight your district needs '+textList(v.cost)+'.</p>'+
+      return modal(v.assessment?'Seal initial order?':online?.active||v.turn<v.seatCount?'Lock your turn?':'End day '+v.day+'?', '<p>Send <b>'+send+' energy</b>'+(pledge?' and pledge one more if short':'')+' to the furnace. Tonight your district needs '+textList(v.cost)+'.</p>'+
         (skipped?'<p>You will forfeit '+skipped+'.</p>':'')+
         (Object.keys(short).length?'<p class="danger">Possible shortage of '+textList(short)+'. People and morale are at risk.</p>':'')+
         (v.active===5&&v.day===5&&after.energy-v.cost.energy<2?'<p class="danger">The seed bank may lose power.</p>':'')+

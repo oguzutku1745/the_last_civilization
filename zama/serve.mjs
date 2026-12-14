@@ -16,14 +16,17 @@ export function addFurnace(assets,address,local=false) {
   const page=assets.get('/');
   page.data=Buffer.from(page.data.toString().replace('<html lang="en">','<html lang="en" data-furnace="'+(local?'mock':'sepolia')+'">'));
   if(local)return;
+  // Keep the original deployment usable until the wallet publishes the new ABI.
+  const legacy=JSON.parse(read('deployments/v1.json'));
+  const v1=address.toLowerCase()===legacy.address.toLowerCase();
   const {abi,deployedBytecode}=JSON.parse(read('artifacts/contracts/ConfidentialFurnace.sol/ConfidentialFurnace.json'));
   const {keccak256}=createRequire(import.meta.url)('ethers');
-  const runtimeHash=keccak256(deployedBytecode);
+  const runtimeHash=v1?legacy.runtimeHash:keccak256(deployedBytecode);
   if(address.toLowerCase()===sepolia.address.toLowerCase()&&runtimeHash!==sepolia.runtimeHash)
     throw Error('This build differs from the deployed Sepolia contract. Check the build before starting.');
   const bundle='node_modules/@zama-fhe/relayer-sdk/bundle/';
   put('/ethers.js','node_modules/ethers/dist/ethers.min.js');
   put('/relayer.js',bundle+'relayer-sdk-js.js');
   for(const name of ['tfhe_bg.wasm','kms_lib_bg.wasm'])put('/'+name,bundle+name,'application/wasm');
-  assets.set('/furnace.json',{type:'application/json',data:Buffer.from(JSON.stringify({address,abi,runtimeHash,chainId:sepolia.chainId}))});
+  assets.set('/furnace.json',{type:'application/json',data:Buffer.from(JSON.stringify({address,abi:v1?legacy.abi:abi,runtimeHash,chainId:sepolia.chainId}))});
 }

@@ -11,7 +11,7 @@ async function main(){
   await contract.waitForDeployment();
   await fhevm.assertCoprocessorInitialized(contract,'ConfidentialFurnace');
   const accounts=new Map();
-  async function command({token,action,id,night,order,lobby}){
+  async function command({token,action,id,night,phase,order,lobby}){
     if(action==='connect'){
       if(accounts.has(token))return token;
       const signer=signers[accounts.size];
@@ -31,8 +31,9 @@ async function main(){
       return JSON.parse(JSON.stringify({...s,city,mine:city.seats[s.seat],data},(_,n)=>typeof n==='bigint'?Number(n):n));
     }
     if(s.night!==night)throw Error('This day has ended.');
+    if(action==='timeout'&&s.phase!==phase)throw Error('The phase has changed.');
     if(action==='order')await client.order(s,order);
-    else if(action==='finalize'||action==='timeout')await client[action](s);
+    else if(action==='verifyRisk'||action==='finalize'||action==='timeout')await client[action](s);
     else throw Error('Unknown local command.');
     return true;
   }

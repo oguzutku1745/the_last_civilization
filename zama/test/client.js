@@ -32,6 +32,7 @@ describe('Main game via the Zama mock adapter',function(){
     await order(a,id,{type:'dispatch',amount:3,pledge:true});
     await assert.rejects(order(b,id,{type:'contact',district:5,kind:'give',resource:'energy'}));
     await order(b,id,{type:'dispatch',amount:4,pledge:false});
+    await b.verifyRisk(await b.snapshot(id));
     const pending=await b.snapshot(id);
     assert.equal(pending.phase,2);
     await b.finalize(pending);
@@ -55,6 +56,7 @@ describe('Main game via the Zama mock adapter',function(){
     assert.equal((await inventory(a,id)).materials,2);
     await order(a,id,{type:'contact',district:0,kind:'rally'});
     await order(a,id,{type:'dispatch',amount:4,pledge:false});
+    await a.verifyRisk(await a.snapshot(id));
     await a.finalize(await a.snapshot(id));
     assert.equal((await inventory(a,id)).energy,12);
   });

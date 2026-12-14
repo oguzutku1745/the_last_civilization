@@ -1,0 +1,687 @@
+{
+  "chainId": 11155111,
+  "address": "0xD6307cC812701D830511C3A4927E355dff1D8163",
+  "transaction": "0xb2ca05f82b334b0c3c905af960721ede594b089f04f89fd2df8ea5641e284dbb",
+  "block": 12335606,
+  "runtimeHash": "0x4448cec56da15f4de8b5034da2ab6ff588d96501b0bf75ef41e9ba2419113503",
+  "abi": [
+    {
+      "inputs": [],
+      "name": "InvalidKMSSignatures",
+      "type": "error"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "handle",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "address",
+          "name": "sender",
+          "type": "address"
+        }
+      ],
+      "name": "SenderNotAllowedToUseHandle",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "ZamaProtocolUnsupported",
+      "type": "error"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "uint8",
+          "name": "night",
+          "type": "uint8"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "governor",
+          "type": "address"
+        }
+      ],
+      "name": "Dispatched",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "uint8",
+          "name": "night",
+          "type": "uint8"
+        },
+        {
+          "indexed": false,
+          "internalType": "bool",
+          "name": "steady",
+          "type": "bool"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint8",
+          "name": "integrity",
+          "type": "uint8"
+        }
+      ],
+      "name": "NightVerified",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "creator",
+          "type": "address"
+        }
+      ],
+      "name": "Opened",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "bytes32[]",
+          "name": "handlesList",
+          "type": "bytes32[]"
+        },
+        {
+          "indexed": false,
+          "internalType": "bytes",
+          "name": "abiEncodedCleartexts",
+          "type": "bytes"
+        }
+      ],
+      "name": "PublicDecryptionVerified",
+      "type": "event"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        }
+      ],
+      "name": "begin",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        }
+      ],
+      "name": "city",
+      "outputs": [
+        {
+          "components": [
+            {
+              "internalType": "enum ConfidentialFurnace.Phase",
+              "name": "phase",
+              "type": "uint8"
+            },
+            {
+              "internalType": "enum ConfidentialFurnace.Ending",
+              "name": "ending",
+              "type": "uint8"
+            },
+            {
+              "internalType": "uint8",
+              "name": "night",
+              "type": "uint8"
+            },
+            {
+              "internalType": "uint8",
+              "name": "integrity",
+              "type": "uint8"
+            },
+            {
+              "internalType": "uint8",
+              "name": "humans",
+              "type": "uint8"
+            },
+            {
+              "internalType": "uint8",
+              "name": "submitted",
+              "type": "uint8"
+            },
+            {
+              "internalType": "uint8",
+              "name": "required",
+              "type": "uint8"
+            },
+            {
+              "internalType": "uint8",
+              "name": "weather",
+              "type": "uint8"
+            },
+            {
+              "internalType": "uint8",
+              "name": "distress",
+              "type": "uint8"
+            },
+            {
+              "internalType": "uint8",
+              "name": "repairer",
+              "type": "uint8"
+            },
+            {
+              "internalType": "bool",
+              "name": "repaired",
+              "type": "bool"
+            },
+            {
+              "internalType": "uint64",
+              "name": "deadline",
+              "type": "uint64"
+            },
+            {
+              "internalType": "euint8",
+              "name": "total",
+              "type": "bytes32"
+            },
+            {
+              "internalType": "ebool",
+              "name": "repair",
+              "type": "bytes32"
+            },
+            {
+              "internalType": "bytes32[15]",
+              "name": "results",
+              "type": "bytes32[15]"
+            },
+            {
+              "internalType": "uint8[5]",
+              "name": "history",
+              "type": "uint8[5]"
+            },
+            {
+              "internalType": "uint8[5]",
+              "name": "forecasts",
+              "type": "uint8[5]"
+            },
+            {
+              "components": [
+                {
+                  "internalType": "address",
+                  "name": "governor",
+                  "type": "address"
+                },
+                {
+                  "internalType": "uint8",
+                  "name": "sentOn",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "uint8",
+                  "name": "people",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "uint8",
+                  "name": "morale",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "uint8",
+                  "name": "lost",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "uint8",
+                  "name": "shortfall",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "uint8",
+                  "name": "shifts",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "uint8",
+                  "name": "contact",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "uint8",
+                  "name": "trade",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "uint8",
+                  "name": "give",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "uint8",
+                  "name": "take",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "bool",
+                  "name": "rallied",
+                  "type": "bool"
+                },
+                {
+                  "internalType": "bool",
+                  "name": "pending",
+                  "type": "bool"
+                },
+                {
+                  "internalType": "euint8[5]",
+                  "name": "stock",
+                  "type": "bytes32[5]"
+                },
+                {
+                  "internalType": "ebool",
+                  "name": "unused",
+                  "type": "bytes32"
+                },
+                {
+                  "internalType": "ebool",
+                  "name": "eligible",
+                  "type": "bytes32"
+                },
+                {
+                  "internalType": "euint8",
+                  "name": "shipment",
+                  "type": "bytes32"
+                },
+                {
+                  "internalType": "ebool",
+                  "name": "offered",
+                  "type": "bytes32"
+                },
+                {
+                  "internalType": "ebool",
+                  "name": "drawn",
+                  "type": "bytes32"
+                },
+                {
+                  "internalType": "ebool",
+                  "name": "insulated",
+                  "type": "bytes32"
+                },
+                {
+                  "internalType": "ebool",
+                  "name": "accepted",
+                  "type": "bytes32"
+                },
+                {
+                  "internalType": "ebool",
+                  "name": "delivered",
+                  "type": "bytes32"
+                },
+                {
+                  "internalType": "ebool",
+                  "name": "trust",
+                  "type": "bytes32"
+                }
+              ],
+              "internalType": "struct ConfidentialFurnace.District[6]",
+              "name": "seats",
+              "type": "tuple[6]"
+            }
+          ],
+          "internalType": "struct ConfidentialFurnace.Winter",
+          "name": "",
+          "type": "tuple"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint8",
+          "name": "night",
+          "type": "uint8"
+        }
+      ],
+      "name": "closeAfterTimeout",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "confidentialProtocolId",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint8",
+          "name": "night",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "seat",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "peer",
+          "type": "uint8"
+        },
+        {
+          "internalType": "enum ConfidentialFurnace.Call",
+          "name": "kind",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "k",
+          "type": "uint8"
+        }
+      ],
+      "name": "contact",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "count",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint8",
+          "name": "night",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "seat",
+          "type": "uint8"
+        },
+        {
+          "internalType": "externalEuint8",
+          "name": "amount",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "externalEbool",
+          "name": "pledge",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes",
+          "name": "inputProof",
+          "type": "bytes"
+        }
+      ],
+      "name": "dispatch",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint8",
+          "name": "night",
+          "type": "uint8"
+        },
+        {
+          "internalType": "bytes",
+          "name": "clear",
+          "type": "bytes"
+        },
+        {
+          "internalType": "bytes",
+          "name": "proof",
+          "type": "bytes"
+        }
+      ],
+      "name": "finalize",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        }
+      ],
+      "name": "join",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bool",
+          "name": "lobby",
+          "type": "bool"
+        }
+      ],
+      "name": "open",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint8",
+          "name": "night",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "seat",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "peer",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "give",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "take",
+          "type": "uint8"
+        }
+      ],
+      "name": "propose",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint8",
+          "name": "night",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "seat",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "from",
+          "type": "uint8"
+        },
+        {
+          "internalType": "bool",
+          "name": "yes",
+          "type": "bool"
+        }
+      ],
+      "name": "respond",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint8",
+          "name": "night",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "seat",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "peer",
+          "type": "uint8"
+        },
+        {
+          "internalType": "externalEuint8",
+          "name": "price",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes",
+          "name": "proof",
+          "type": "bytes"
+        }
+      ],
+      "name": "trade",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "id",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint8",
+          "name": "night",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint8",
+          "name": "seat",
+          "type": "uint8"
+        },
+        {
+          "internalType": "enum ConfidentialFurnace.Job",
+          "name": "job",
+          "type": "uint8"
+        }
+      ],
+      "name": "work",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    }
+  ]
+}

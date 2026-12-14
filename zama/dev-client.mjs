@@ -13,5 +13,6 @@ export async function connect(){
   return {open:lobby=>call('open',{lobby}),join:id=>call('join',{id}),begin:id=>call('begin',{id}),
     snapshot:id=>call('snapshot',{id}),privateStatus:async s=>s.data,
     order:({id,night},order)=>call('order',{id,night,order}),
-    finalize:({id,night})=>call('finalize',{id,night}),timeout:({id,night})=>call('timeout',{id,night})};
+    verifyRisk:({id,night})=>call('verifyRisk',{id,night}),
+    finalize:({id,night})=>call('finalize',{id,night}),timeout:({id,night,phase})=>call('timeout',{id,night,phase})};
 }

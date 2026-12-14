@@ -414,3 +414,10 @@ nav button{gap:6px;letter-spacing:.7px;font-size:12px}
   .intro.waiting{padding:14px}.roster>div{font-size:13px;gap:6px}.invite .secondary{width:88px}
   #welcome:has(.waiting){padding-top:12vh}
 }
+.riskBand{margin-top:20px;display:flex;align-items:center;gap:14px;padding:14px;border:1px solid currentColor;background:#101411;border-radius:3px}
+.riskBand svg,.riskBand small{color:inherit}
+.riskBand h2{font-size:clamp(28px,2.4vw,36px);margin-top:4px}
+.riskBand>div:last-child{margin-left:auto;text-align:right}
+.riskBand strong{display:block;color:var(--ink);font:700 32px/1 Condensed}
+#aidClock{font:700 24px/1 Condensed;color:var(--honey)}
+@media(max-height:820px){.riskBand{margin-top:12px;padding:10px}.panel:has(#aidClock) .cap{margin:12px 0 8px}}
