@@ -124,6 +124,14 @@ describe('City controls and verified reports',function(){
       if(config.address===v1.address)assert.deepEqual(config.abi,v1.abi);
       else assert.equal(config.runtimeHash,ethers.keccak256(require('../artifacts/contracts/ConfidentialFurnace.sol/ConfidentialFurnace.json').deployedBytecode));
       assert.match(index.text,/data-furnace="sepolia"/);
+      assert.match(index.text,/data-assessment="true"/);
+      assert.ok(config.abi.some(item=>item.name==='verifyRisk'));
+      assert.ok(config.abi.some(item=>item.name==='reinforce'));
+      const disclaimer='This project is not audited, endorsed or operated by Zama. Use at your own risk.';
+      for(const path of ['../../README.md','../README.md','../../dist/The-Last-Civilization.html']){
+        assert.ok(require('node:fs').readFileSync(require.resolve(path),'utf8').includes(disclaimer));
+      }
+      assert.ok(index.text.includes(disclaimer));
       assert.match(entry.text,/client\.order/);
       assert.deepEqual([room.status,legacy.status,mock.status],[404,404,404]);
     }finally{server.close()}

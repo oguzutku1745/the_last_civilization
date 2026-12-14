@@ -1,5 +1,5 @@
 {
-  "name": "last-civilization-zama",
+  "name": "the-last-civilization",
   "private": true,
   "scripts": {
     "build:site": "hardhat compile && node scripts/site.mjs",

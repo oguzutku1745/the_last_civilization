@@ -2,7 +2,7 @@
 // render the same city, controls, dispatch confirmation and night report.
 window.RoomPlay=(()=>{
   const local=document.documentElement.dataset.furnace==='mock';
-  const network=local?'Zama mock':'Zama · Sepolia';
+  const network=local?'Local simulation':'Ethereum Sepolia';
   const param=new URLSearchParams(location.search).get('winter');
   let id=/^[1-9]\d{0,76}$/.test(param)?param:null;
   let client,projection,s,busy=false,polling=false,version='',lastRead=0,paused=false;
@@ -33,7 +33,7 @@ window.RoomPlay=(()=>{
     $('welcome').innerHTML='<div class="intro waiting"><small>'+network+' · Winter '+id+'</small><h2>Winter council</h2>'+
       '<p>This lobby is public. Share the link before the host starts. Open seats become bots.</p>'+invitation()+roster()+
       (s.seat===0?action('beginWinter','Start winter '+icon('right')):s.seat<0?action('joinWinter',s.humans===6?'Room full':'Claim district','primary',s.humans===6):'<p>Waiting for the host to start…</p>')+
-      action('menu','Main menu','secondary')+'</div>';
+      action('menu','Main menu','secondary')+disclosure+'</div>';
   }
   function pending(){
     return s.city.seats.findIndex((g,i)=>i!==s.seat&&g.pending&&Number(g.trade)===s.seat+1&&Number(g.sentOn)!==s.night);
@@ -231,5 +231,5 @@ window.RoomPlay=(()=>{
       polling=refresh().catch(failure).finally(()=>{polling=false});
     },local?1500:7000);
   }
-  return {local,get blocked(){return s?.locked||s?.phase!==1||pending()>=0},get active(){return !!s},network,menu,intercept,boot,panel,reportButtons};
+  return {local,assessment:local||document.documentElement.dataset.assessment==='true',get blocked(){return s?.locked||s?.phase!==1||pending()>=0},get active(){return !!s},network,menu,intercept,boot,panel,reportButtons};
 })();

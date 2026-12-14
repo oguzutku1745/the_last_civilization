@@ -14,11 +14,11 @@ export function addFurnace(assets,address,local=false) {
   put('/view.mjs','view.mjs');
   put('/connect.mjs',local?'dev-client.mjs':'connect.mjs');
   const page=assets.get('/');
-  page.data=Buffer.from(page.data.toString().replace('<html lang="en">','<html lang="en" data-furnace="'+(local?'mock':'sepolia')+'">'));
-  if(local)return;
-  // Keep the original deployment usable until the wallet publishes the new ABI.
   const legacy=JSON.parse(read('deployments/v1.json'));
-  const v1=address.toLowerCase()===legacy.address.toLowerCase();
+  const v1=!local&&address.toLowerCase()===legacy.address.toLowerCase();
+  page.data=Buffer.from(page.data.toString().replace('<html lang="en">','<html lang="en" data-assessment="'+(!v1)+'" data-furnace="'+(local?'mock':'sepolia')+'">'));
+  if(local)return;
+  // Old winters use the original tuple layout when explicitly serving the legacy address.
   const {abi,deployedBytecode}=JSON.parse(read('artifacts/contracts/ConfidentialFurnace.sol/ConfidentialFurnace.json'));
   const {keccak256}=createRequire(import.meta.url)('ethers');
   const runtimeHash=v1?legacy.runtimeHash:keccak256(deployedBytecode);

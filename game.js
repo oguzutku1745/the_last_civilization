@@ -52,6 +52,7 @@ let tab=v.report?'report':'work',district=-1,bid=2,send=0,pledge=false,sound=fal
 let noticeTimer,audio,undo=null,players=state?.players||1;
 let selectedResource='food',swapGive='food',swapTake='energy';
 const shared=()=>(v.verified||v.players>1)&&!!v.report;
+const disclosure=$('disclosure').innerHTML;
 const home=()=>document.body.classList.contains('lobby');
 // The first menu interaction unlocks browser audio. A click on mute must remain silent.
 document.addEventListener('pointerdown',e=>{
@@ -67,7 +68,7 @@ function welcome(){
     '<p class="seatinfo" id="seatinfo">'+seatInfo()+'</p>'+
     action('start',hasRun?'New winter':'Begin winter '+icon('right'),hasRun?'secondary':'primary')+
     (online?action('online','Create online room '+icon('council'),'secondary'):''))+
-    '<div class="lobbyTools">'+action('music',icon('music')+' Music '+(WinterMusic.enabled?'on':'off'),'plain')+action('help',icon('help')+' How to play','plain')+'</div></div>';
+    '<div class="lobbyTools">'+action('music',icon('music')+' Music '+(WinterMusic.enabled?'on':'off'),'plain')+action('help',icon('help')+' How to play','plain')+'</div>'+disclosure+'</div>';
 }
 function seatInfo(){
   return players===1?'You lead the Seed Vault. Five governors act independently.':'Share this screen. Each player takes a private turn. '+(6-players)+' computer governors.';
@@ -298,9 +299,10 @@ function help(){
     <p>The Council shows all districts. Use one radio action per day to send supplies, request spare stock or rally a governor. Use Trade to swap two units with another human by mutual consent. You can also bid at computer districts. Each governor has a minimum price of 1–4. You pay what you bid. A failed bid uses today's trading turn. Trading builds trust and can change what a district has left for the city.</p>
     <h3>03 &nbsp; Share the burden</h3>
     <p>Choose 0–4 energy for the furnace. ${onchain?'Orders stay encrypted.':'Your estimate covers the other five districts together.'} Once per winter, pledge an extra cell if needed. The pledge expires that night. Dispatch takes fuel before heating and ends the day.</p>
-    ${v.assessment?'<h3>04 &nbsp; Emergency fuel</h3><p>Verify the initial supply once. Stable means demand is met. At risk means at least 70% but below target. Critical means under 70%. In a shortage you have five minutes to privately send 0–2 additional cells. Critical districts can also get bot support. Emergency shipments are spent immediately. Conditional pledges are drawn last.</p>':''}
+    ${(v.assessment??online?.assessment)?'<h3>04 &nbsp; Emergency fuel</h3><p>Verify the initial supply once. Stable means demand is met. At risk means at least 70% but below target. Critical means under 70%. In a shortage you have five minutes to privately send 0–2 additional cells. Critical districts can also get bot support. Emergency shipments are spent immediately. Conditional pledges are drawn last.</p>':''}
     <p>Meeting demand restores 3 morale. A miss costs 1 integrity, 3 people and 12 morale. Each missing unit of upkeep costs 2 more people and 8 morale. A district with zero residents or morale shuts down. Losing the vault or the last furnace segment ends the winter. Pledges are drawn only as needed in rotating player order.</p>
     <h3>Winter records</h3><p>${onchain?online.network+'. Each action settles onchain. After dispatch, one governor verifies the night. Reopen the link with your account to resume. Decisions are final.':'Local games save in this browser. Online rooms use a temporary server and plaintext orders.'} Music adapts bars 1–11 of J. S. Bach’s Prelude in C major, BWV 846 (Kroll edition, 1866).</p>
+    ${disclosure}
     `+action('close','Got it '+icon('check')));
 }
 function go(nextTab){
