@@ -8,18 +8,20 @@ Use Node 22 or newer. From the repository root run
 
 ```sh
 npm ci --prefix zama
-npm --prefix zama run dev
+npm --prefix zama start
 ```
 
-Open [the city](http://127.0.0.1:4174) and choose **Begin winter** or **Create online room**. Both use the same contract for work, aid, trades, dispatch and survival. The local test chain uses Zama's Hardhat mock with disposable accounts and simulated encryption. Restarting clears the local chain.
+Open [the city](http://127.0.0.1:4173) in a browser with an Ethereum Sepolia wallet. **Begin winter** starts a solo game. **Create online room** opens the council for other wallets to join before the host starts. Empty seats become bots. Each order costs test ETH. Share links across devices only when the game is served from a reachable HTTPS origin.
 
-On Sepolia, each governor manages a private inventory. The city verifies the nightly result without exposing individual fuel orders. The host can share the room link before starting and bots fill empty seats. See [Zama setup, confidentiality and deployment](zama/README.md) for the wallet flow, public data and local multiplayer instructions.
+The main server uses the deployed [ConfidentialFurnace contract](https://sepolia.etherscan.io/address/0xD6307cC812701D830511C3A4927E355dff1D8163) by default. It checks the compiled runtime hash against [the deployment record](zama/sepolia.json). The browser checks the onchain runtime before connecting a signer. No deployer key is needed to play.
+
+For wallet-free development, `npm --prefix zama run dev` starts the [local Hardhat mock](http://127.0.0.1:4174). Its test process sees clear orders. See [Zama setup and privacy](zama/README.md) for what players, the relayer and the public can observe.
 
 ## Offline build and plaintext development server
 
 The [standalone HTML](dist/The-Last-Civilization.html) and direct [index.html](index.html) support offline play and browser saves. They use the JavaScript simulation. The instructions below describe that simulation and the original development server without a contract address. These builds do not provide cryptographic privacy.
 
-Run `node server.mjs` with Node 22 or newer and open [the local game](http://127.0.0.1:4173). The standalone HTML keeps solo and pass-and-play only. Invite rooms need the Node server.
+Run `node server.mjs --plaintext` with Node 22 or newer and open [the local game](http://127.0.0.1:4173). The standalone HTML keeps solo and pass-and-play only. Invite rooms need the Node server.
 
 1. Choose **Create online room**, enter a display name and copy the invite. Each friend opens it in a separate browser profile or device before the host starts. Open seats become computer governors.
 2. Players work simultaneously. One direct trade at a time pauses orders until the recipient accepts, declines or the 45-second offer expires. The server settles the furnace once all active humans lock their decisions. Select **Ready for tomorrow** after the report.

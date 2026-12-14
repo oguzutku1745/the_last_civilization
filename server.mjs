@@ -2,16 +2,15 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {Room} from './rooms.mjs';
-import {addFurnace} from './zama/serve.mjs';
+import {addFurnace,sepolia} from './zama/serve.mjs';
 
 const types={png:'image/png',ttf:'font/ttf',js:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',css:'text/css; charset=utf-8'};
 const published=['index.html','style.css','engine.js','atmosphere.js','game.js','online.js',
   'assets/city.png','assets/body.ttf','assets/display.ttf','assets/medium.ttf','design/shaft/booth.png','design/shaft/dark.png'];
-export function makeServer(dev=null){
+export function makeServer(dev=null,address=process.env.FURNACE_ADDRESS||sepolia.address){
   const rooms=new Map();
   const assets=new Map(published.map(file=>['/'+file,{data:readFileSync(new URL(file,import.meta.url)),type:types[file.split('.').at(-1)]}]));
   assets.set('/',assets.get('/index.html'));
-  const address=process.env.FURNACE_ADDRESS;
   addFurnace(assets,address,!!dev);
   const server=createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
@@ -74,5 +73,6 @@ export function makeServer(dev=null){
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const port=Number(process.env.PORT||4173),host=process.env.HOST||'127.0.0.1';
-  makeServer().listen(port,host,()=>console.log('The Last Civilization · http://'+host+':'+port));
+  const plain=process.argv.includes('--plaintext');
+  makeServer(null,plain?null:undefined).listen(port,host,()=>console.log('The Last Civilization · http://'+host+':'+port));
 }

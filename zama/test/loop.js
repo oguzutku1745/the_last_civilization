@@ -55,10 +55,10 @@ describe('City controls and verified reports',function(){
   it('serves the wallet transport on the main menu and disables plaintext room orders',async()=>{
     const {makeServer}=await import('../../server.mjs');
     const previous=process.env.FURNACE_ADDRESS;
-    process.env.FURNACE_ADDRESS='0x0000000000000000000000000000000000000001';
+    delete process.env.FURNACE_ADDRESS;
     const server=makeServer();
     if(previous===undefined)delete process.env.FURNACE_ADDRESS;else process.env.FURNACE_ADDRESS=previous;
-    const get=(url,method='GET')=>new Promise((resolve,reject)=>{
+    const get=(url,method='GET')=>new Promise(resolve=>{
       server.emit('request',{url,method,headers:{'content-type':'application/json'}},{
         setHeader(){},writeHead(status){this.status=status},
         end(body){resolve({status:this.status,text:body.toString()})}
@@ -66,6 +66,12 @@ describe('City controls and verified reports',function(){
     });
     try{
       const [index,entry,room,legacy,mock]=await Promise.all([get('/'),get('/online.js'),get('/room','POST'),get('/furnace'),get('/local-chain','POST')]);
+      const config=JSON.parse((await get('/furnace.json')).text);
+      const deployment=require('../sepolia.json');
+      assert.equal(config.chainId,11155111);
+      assert.equal(config.address,ethers.getAddress(deployment.address));
+      assert.equal(config.runtimeHash,deployment.runtimeHash);
+      assert.equal(config.runtimeHash,ethers.keccak256(require('../artifacts/contracts/ConfidentialFurnace.sol/ConfidentialFurnace.json').deployedBytecode));
       assert.match(index.text,/data-furnace="sepolia"/);
       assert.match(entry.text,/client\.order/);
       assert.deepEqual([room.status,legacy.status,mock.status],[404,404,404]);

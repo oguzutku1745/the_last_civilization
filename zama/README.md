@@ -2,6 +2,12 @@
 
 The game uses one map, inventory and decision panel. **Begin winter** opens a solo city with five bots. **Create online room** opens a council where up to five more wallets can join. The host starts the winter and bots occupy the empty seats. Neither path opens a separate furnace game.
 
+## Play on Sepolia
+
+Run `npm ci --prefix zama` once and `npm --prefix zama start` from the repository root. Open [the main game](http://127.0.0.1:4173). The [deployment transaction](https://sepolia.etherscan.io/tx/0xb2ca05f82b334b0c3c905af960721ede594b089f04f89fd2df8ea5641e284dbb) created the contract pinned in [sepolia.json](sepolia.json). No new deployment is needed. A different contract address can be supplied through `FURNACE_ADDRESS` if it matches the local build.
+
+Choose **Begin winter** with a funded Sepolia test wallet. Review the contract transaction to open the winter, then the typed signature authorizing private inventory decryption. Save your winter link to resume. Test a dispatch with **Furnace → Encrypt & dispatch**, then **Verify night**. Check the private receipt against your order, pledge and heating.
+
 ## Play locally
 
 Use Node 22 or newer. From the repository root run
@@ -36,7 +42,9 @@ Three unrepaired misses or loss of the Seed Vault ends play. On night five, **A 
 | Bot price, encrypted bids, individual orders and city total | No public decryption grant |
 | Heat result, successful repair, district shortfall counts, daytime morale, census and final seed threshold | Public through settlement |
 
-Visible actions and changes in outcomes can allow inferences. Room IDs are public and **any wallet can claim an open seat** before the host starts. The link identifies a winter. The connected wallet controls its seat. Every confirmed action is final. A nightly proof requires one additional transaction from a single governor.
+The relayer receives a ciphertext and proof, the wallet and contract addresses, chain ID and request metadata for an encrypted input. A private read sends ciphertext identifiers, a public encryption key and a wallet authorization. The key management service returns results encrypted for the browser, which keeps the secret decryption key. Public settlement outputs are deliberately readable by anyone. See [Zama access controls](https://docs.zama.org/protocol/solidity-guides/smart-contract/acl/acl_examples) and [public decryption](https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle).
+
+This hides selected decisions and balances. It does not provide anonymity. Visible actions and changes in outcomes can allow inferences. For instance, a public dynamo order reveals a planned four-cell gain, and a shortfall can narrow the range of possible balances. Room IDs are public and **any wallet can claim an open seat** before the host starts. The link identifies a winter. The connected wallet controls its seat. Every confirmed action is final. A nightly proof requires one additional transaction from a single governor.
 
 The server supplies the ABI and browser dependencies. With a contract address configured, the browser encrypts inputs with the Zama SDK, submits them via the wallet and decrypts personal results using a signed request. The game server disables plaintext room orders. The browser only caches its decryption keypair, authorization and inventory in memory. Reopening the link requires authorizing access again.
 

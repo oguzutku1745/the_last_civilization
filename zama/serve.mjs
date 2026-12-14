@@ -1,4 +1,7 @@
+import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
+
+export const sepolia=JSON.parse(readFileSync(new URL('./sepolia.json',import.meta.url)));
 
 // Replace the room transport before game.js runs. No extra entry point or fallback.
 export function addFurnace(assets,address,local=false) {
@@ -13,10 +16,14 @@ export function addFurnace(assets,address,local=false) {
   const page=assets.get('/');
   page.data=Buffer.from(page.data.toString().replace('<html lang="en">','<html lang="en" data-furnace="'+(local?'mock':'sepolia')+'">'));
   if(local)return;
-  const abi=JSON.parse(read('artifacts/contracts/ConfidentialFurnace.sol/ConfidentialFurnace.json')).abi;
+  const {abi,deployedBytecode}=JSON.parse(read('artifacts/contracts/ConfidentialFurnace.sol/ConfidentialFurnace.json'));
+  const {keccak256}=createRequire(import.meta.url)('ethers');
+  const runtimeHash=keccak256(deployedBytecode);
+  if(address.toLowerCase()===sepolia.address.toLowerCase()&&runtimeHash!==sepolia.runtimeHash)
+    throw Error('This build differs from the deployed Sepolia contract. Check the build before starting.');
   const bundle='node_modules/@zama-fhe/relayer-sdk/bundle/';
   put('/ethers.js','node_modules/ethers/dist/ethers.min.js');
   put('/relayer.js',bundle+'relayer-sdk-js.js');
   for(const name of ['tfhe_bg.wasm','kms_lib_bg.wasm'])put('/'+name,bundle+name,'application/wasm');
-  assets.set('/furnace.json',{type:'application/json',data:Buffer.from(JSON.stringify({address,abi}))});
+  assets.set('/furnace.json',{type:'application/json',data:Buffer.from(JSON.stringify({address,abi,runtimeHash,chainId:sepolia.chainId}))});
 }
