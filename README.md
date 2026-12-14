@@ -2,81 +2,76 @@
 
 **This project is not audited, endorsed or operated by Zama. Use at your own risk.**
 
-Six districts share one furnace. Run the Seed Vault alone with five computer governors, or share a room link with up to five friends.
+Six underground districts share one furnace. You have five nights to survive the winter and keep the Seed Vault alive. Every energy cell you send protects the city, but you need some of that same energy to heat your shelter and preserve the seeds.
 
-[Play The Last Civilization on Sepolia](https://the-last-civilization-game.vercel.app) in a browser with an Ethereum wallet and Sepolia test ETH. **Begin winter** starts solo play. To play with friends, choose **Create online room** and share the invite before starting. Lobby seats are public.
+[Game on Ethereum Sepolia](https://the-last-civilization-game.vercel.app) · [Deployed contract](https://sepolia.etherscan.io/address/0x41742530216560D6Cd046c47f4B2c19cf1dE89b0) · [Contract and privacy guide](zama/README.md)
 
-## The furnace decision
+![The six underground districts surrounding the central furnace](assets/city.png)
 
-Every night, each governor seals a private shipment. Once the orders lock, **Verify risk** reveals a single assessment. If supply falls short, governors have five minutes to privately send 0–2 extra cells. Pledges are drawn last. **Verify night** settles the city and shows your private receipt. See the [rules and privacy boundaries](zama/README.md#what-changes-during-a-day).
+## Why the orders are private
 
-## Run locally
+Imagine the furnace needs ten cells. Five governors have already locked their orders. If you could see the running total, you could wait until everyone else had paid and send only the difference.
 
-Use Node 22 or newer. From the repository root run
+In The Last Civilization, you can see **who has committed, but not how much they sent**. The contract uses Zama's fully homomorphic encryption (FHE) to add the sealed orders, compare supply with demand and decide whether to draw a conditional pledge. Even during an emergency, the exact total stays encrypted.
 
-```sh
-npm ci --prefix zama
-npm --prefix zama start
-```
+## Start a winter
 
-Open [the local city](http://127.0.0.1:4173). For invites across devices use the public site above. Each onchain order costs test ETH.
+You need a browser wallet on **Ethereum Sepolia** (chain ID `11155111`) and Sepolia test ETH for transaction fees. The game requests a wallet signature to let you read your district's private inventory. Confirmed orders are final.
 
-The main server uses the deployed [ConfidentialFurnace contract](https://sepolia.etherscan.io/address/0x41742530216560D6Cd046c47f4B2c19cf1dE89b0) by default. It checks the compiled runtime hash against [the deployment record](zama/sepolia.json). The browser checks the onchain runtime before connecting a signer. No deployer key is needed to play.
+> **Wallet notice** — MetaMask flagged the game URL during the latest deployment check. If your wallet displays a security warning, stop before connecting or signing.
 
-For wallet-free development, `npm --prefix zama run dev` starts the [local Hardhat mock](http://127.0.0.1:4174). Its test process sees clear orders. See [Zama setup and privacy](zama/README.md) for what players, the relayer and the public can observe.
+- **Begin winter** puts you in charge of the Seed Vault alongside five computer governors.
+- **Create online room** lets you invite up to five friends. Share the link before starting. Each friend opens the winter and chooses **Claim district** with their own wallet. As host, select **Start winter** when everyone has joined. Bots fill the remaining seats.
 
-## Production deployment
+Rooms are public. Anyone can claim an open seat before the host starts. Save the winter link and reopen it with the same wallet to resume.
 
-The [Vercel project](https://vercel.com/oguzutku1745s-projects/the-last-civilization) uses a static export. It serves the Sepolia browser client, compiled contract interface, images, fonts, licenses and Zama SDK. The browser connects to the wallet and Zama directly. Room links carry the onchain winter ID. The site runs independently of the local server.
+## Play a day
 
-After installing dependencies, run `npm --prefix zama run build:site`. This checks the pinned runtime and stages only public files under `.deploy/the-last-civilization`. Use the Vercel CLI with access to the project. On a new checkout link the generated directory once, then publish from that directory after each build.
+Read the weather bulletin first. It tells you what your district will consume tonight and whether the city needs extra fuel.
 
-```sh
-npx vercel@69.1.0 link --cwd .deploy/the-last-civilization --scope oguzutku1745s-projects --project the-last-civilization --yes
-npx vercel@69.1.0 deploy --cwd .deploy/the-last-civilization --scope oguzutku1745s-projects --prod --yes
-```
+| Decision | What you can do |
+| --- | --- |
+| **Work** | Spend two shifts producing energy, food, water or materials. You can also insulate your shelter, improve morale or repair the furnace. The city has one repair per winter. |
+| **Council** | Use one radio call to send aid, request spare supplies from a bot or rally a bot to increase its fuel order. |
+| **Trade** | Make one offer. Bid against a bot's hidden minimum price or propose a two-for-two swap that another player must approve. A refused offer uses your trade for the day. |
+| **Furnace** | Seal an initial shipment of 0–4 cells. Once per winter, you can pledge one additional cell within that four-cell limit. Dispatch closes your daytime actions. |
 
-This deployment is manual. Pushing to GitHub alone leaves the live site unchanged.
+### Assess the furnace
 
-## Offline build and plaintext development server
+After the initial orders lock, one governor selects **Verify risk**. The contract checks a signed result and reveals one category for the whole city.
 
-The [standalone HTML](dist/The-Last-Civilization.html) and direct [index.html](index.html) support offline play and browser saves. They use the JavaScript simulation. The instructions below describe that simulation and the original development server without a contract address. These builds do not provide cryptographic privacy.
+| Initial supply | If demand is 10 | What happens next |
+| --- | --- | --- |
+| **Critical** | 0–6 cells | Emergency orders open. Active bots may also release one spare cell each. |
+| **At risk** | 7–9 cells | Emergency orders open for the governors who dispatched. |
+| **Stable** | 10 or more cells | The city skips the emergency phase and proceeds to settlement. |
 
-Run `node server.mjs --plaintext` with Node 22 or newer and open [the local game](http://127.0.0.1:4173). The standalone HTML keeps solo and pass-and-play only. Invite rooms need the Node server.
+The Critical cutoff scales with demand. Supply below 70% is Critical. The assessment stays fixed throughout the emergency so nobody can track how the total changes as others respond.
 
-1. Choose **Create online room**, enter a display name and copy the invite. Each friend opens it in a separate browser profile or device before the host starts. Open seats become computer governors.
-2. Players work simultaneously. One direct trade at a time pauses orders until the recipient accepts, declines or the 45-second offer expires. The server settles the furnace once all active humans lock their decisions. Select **Ready for tomorrow** after the report.
-3. Reopen the link with the same browser and site storage to reclaim a seat. After 45 seconds without contact, a relief governor can finish an absent player's turn. Rooms expire after two hours with nobody connected.
+### Decide whether to send more
 
-For deployment, run one persistent Node process at the site root with `HOST=0.0.0.0` and the platform's `PORT` behind HTTPS. Generate invites from the public origin. A loopback link works only on the host computer. Rooms are held in memory and disappear on restart. The server sees all game data and only sends each player their own view. Invite rooms currently use the plaintext game engine.
+You have **five minutes** to seal one emergency order of 0, 1 or 2 extra cells. Holding back uses the same encrypted process as sending aid. Emergency fuel is spent immediately, even if another district also covers the shortage.
 
-## One city, six districts
+Pledges work differently. The contract draws them in rotating order only while the furnace is still short. For example, if the city has nine cells after emergency orders and needs ten, it draws just one eligible pledge. The other governors keep their cells. Everyone who offered a pledge has used their one opportunity for the winter.
 
-Choose **1** human player for solo or **2–6** for local pass-and-play. Player 1 operates the Seed Vault. Players 2–6 take the Power Station, Foundry, Greenhouse, Reservoir and Infirmary in that order. Computer governors fill unused seats. The logo returns to the main menu.
+### Verify the night
 
-All six districts have populations, morale and private stocks. They pay upkeep and suffer shared furnace failures. Every day, automated districts produce their specialty, prioritize local needs, upgrade insulation or barter with other governors. Some can request help. When a district shuts down, it stops trading and contributing. Losing the vault or all three furnace segments ends the game.
+Select **Verify night** to settle heating, upkeep and losses. Everyone sees whether the furnace held. Your private receipt shows your shipment, emergency contribution, whether your pledge was drawn and your remaining energy.
 
-Survive five nights with all six districts online and at least 2 energy, 20 people and 50 morale in the Seed Vault for **A New Dawn**.
+A furnace miss costs one integrity point and every active district loses three people and 12 morale. Each missing unit of upkeep costs that district another two people and eight morale. A district shuts down when its population or morale reaches zero.
 
-## A turn
+## Win the game
 
-1. Read the weather bulletin. The upkeep line shows the supplies your district will consume tonight. Spend two shifts on work. Repeating jobs is allowed. Undo reverses the most recent shift before a council action, trade, dispatch or reload.
-2. Select a room or open **Council**. View population, morale and urgent requests. Spend one optional radio action to send 2 supplies, request 2 spare units from a computer governor or rally one to boost its fuel order. Aid improves morale and builds trust.
-3. **Trade** is separate from radio. You have one offer per day. Pay your offer if accepted. A refused bid also uses your opportunity. Computers have hidden minimum prices. Humans can exchange two units for two with the other player's consent. Pass the screen for approval. A locked furnace order always takes priority.
-4. **Furnace** estimates the combined supply from the other districts without displaying individual orders. In pass-and-play, open orders make this estimate less precise. Choose 0–4 energy. Once per winter you may offer an extra cell if needed, up to four total. Committing the pledge spends the opportunity even if unused.
-5. Lock your decision and pass the device. After the last turn, fuel is taken and any necessary pledges are drawn in rotating order. All districts then consume their supplies. A furnace miss costs each active district 3 people and 12 morale and the city 1 integrity. A missing unit of upkeep costs 2 people and 8 morale. The council has one repair per winter costing a shift and 3 materials.
+The winter ends immediately if the furnace loses all three integrity points or the Seed Vault shuts down. To earn **A New Dawn**, finish night five with all six districts online and at least **2 energy, 20 people and 50 morale** in the Seed Vault after upkeep.
 
-The winter log reports events and previous actions. Replay keeps the same initial conditions while a new winter rolls new ones.
+## Inspect the implementation
 
-## Audio and movement
+- [ConfidentialFurnace.sol](zama/contracts/ConfidentialFurnace.sol) manages the six districts, encrypted balances, sealed orders, risk assessment and settlement.
+- [Wallet client](zama/client.mjs) encrypts inputs, requests private inventory reads and submits signed public results.
+- [Game interface](game.js) and [multiplayer controller](zama/browser.mjs) display the city, synchronize the room and collect orders.
+- [Deployment record](zama/sepolia.json) and [Sepolia transaction](https://sepolia.etherscan.io/tx/0xccc08ebeb98d8824848561770f767f13202fb09ca7a9adecb2564ed1798c9c79) identify the active contract. The browser checks the deployed code against the expected runtime hash before connecting a signer.
+- [Contract and gameplay tests](zama/test/) cover proof verification, privacy permissions, emergency decisions, timeouts and a five-night win.
 
-The title screen and cutaway have a canvas layer with moving workers, a freight lift, snow, sparks and warning lights. System reduced motion preferences disable the animation. Background music begins on interaction. The music note and speaker control music and effects separately.
+## Credits
 
-The loop is a Web Audio performance of an adaptation of bars 1–11 of J. S. Bach’s Prelude in C major, BWV 846. It uses a slower tempo, a lower register and synthesized keys. The reference score is [Franz Kroll, Bach-Gesellschaft XIV, Breitkopf und Härtel, Leipzig, 1866](https://imslp.org/wiki/Prelude_and_Fugue_in_C_major%2C_BWV_846_%28Bach%2C_Johann_Sebastian%29). No recorded performance is bundled.
-
-## Development
-
-- `engine.js` contains the rules. `create(seed, players)` starts a run, `act(state, order)` returns a new snapshot, and `view(state)` returns the interface data. The local handoff hides the last player's screen. Local storage remains inspectable. Local play works without a server. Invite rooms use the same rules through `rooms.mjs`, `server.mjs` and `online.js`.
-- `game.js` handles controls and persistence. `atmosphere.js` handles audio and animation. `style.css` handles layout. The earlier council experiment and storyboard remain separate.
-- Run `node --test game.test.mjs rooms.test.mjs` to check the rules, including 500 solo and 300 multiplayer simulations. Run `node build.mjs` to rebuild the offline file. No dependencies are required.
-- [Art direction and generation notes](design/game-art.md). Barlow and Barlow Condensed use the SIL Open Font License in the assets folder.
+[Art direction and production notes](design/game-art.md) document the underground city. The interface uses [Barlow](assets/OFL.txt) and [Barlow Condensed](assets/condensed-OFL.txt) under the SIL Open Font License. The game synthesizes an adaptation of bars 1–11 of J. S. Bach’s Prelude in C major, BWV 846, from the [1866 Bach-Gesellschaft edition edited by Franz Kroll](https://imslp.org/wiki/Prelude_and_Fugue_in_C_major%2C_BWV_846_%28Bach%2C_Johann_Sebastian%29).
