@@ -18,8 +18,6 @@ In The Last Civilization, you can see **who has committed, but not how much they
 
 You need a browser wallet on **Ethereum Sepolia** (chain ID `11155111`) and Sepolia test ETH for transaction fees. The game requests a wallet signature to let you read your district's private inventory. Confirmed orders are final.
 
-> **Wallet notice** — MetaMask flagged the game URL during the latest deployment check. If your wallet displays a security warning, stop before connecting or signing.
-
 - **Begin winter** puts you in charge of the Seed Vault alongside five computer governors.
 - **Create online room** lets you invite up to five friends. Share the link before starting. Each friend opens the winter and chooses **Claim district** with their own wallet. As host, select **Start winter** when everyone has joined. Bots fill the remaining seats.
 
