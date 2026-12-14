@@ -2,6 +2,7 @@
   "name": "last-civilization-zama",
   "private": true,
   "scripts": {
+    "build:site": "hardhat compile && node scripts/site.mjs",
     "start": "hardhat compile && node ../server.mjs",
     "dev": "hardhat test scripts/dev.js",
     "compile": "hardhat compile",

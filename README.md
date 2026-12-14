@@ -2,7 +2,9 @@
 
 Six districts share one furnace. Run the Seed Vault alone with five computer governors, or share a room link with up to five friends.
 
-## Play the integrated game
+[Play The Last Civilization on Sepolia](https://the-last-civilization-zama.vercel.app) in a browser with an Ethereum wallet and Sepolia test ETH. **Begin winter** starts solo play. To play with friends, choose **Create online room** and share the invite before starting. Lobby seats are public.
+
+## Run locally
 
 Use Node 22 or newer. From the repository root run
 
@@ -11,11 +13,24 @@ npm ci --prefix zama
 npm --prefix zama start
 ```
 
-Open [the city](http://127.0.0.1:4173) in a browser with an Ethereum Sepolia wallet. **Begin winter** starts a solo game. **Create online room** opens the council for other wallets to join before the host starts. Empty seats become bots. Each order costs test ETH. Share links across devices only when the game is served from a reachable HTTPS origin.
+Open [the local city](http://127.0.0.1:4173). For invites across devices use the public site above. Each onchain order costs test ETH.
 
 The main server uses the deployed [ConfidentialFurnace contract](https://sepolia.etherscan.io/address/0xD6307cC812701D830511C3A4927E355dff1D8163) by default. It checks the compiled runtime hash against [the deployment record](zama/sepolia.json). The browser checks the onchain runtime before connecting a signer. No deployer key is needed to play.
 
 For wallet-free development, `npm --prefix zama run dev` starts the [local Hardhat mock](http://127.0.0.1:4174). Its test process sees clear orders. See [Zama setup and privacy](zama/README.md) for what players, the relayer and the public can observe.
+
+## Production deployment
+
+The [Vercel project](https://vercel.com/oguzutku1745s-projects/the-last-civilization-zama) uses a static export. It serves the Sepolia browser client, compiled contract interface, images, fonts, licenses and Zama SDK. The browser connects to the wallet and Zama directly. Room links carry the onchain winter ID. The site runs independently of the local server.
+
+After installing dependencies, run `npm --prefix zama run build:site`. This checks the pinned runtime and stages only public files under `.deploy/the-last-civilization-zama`. Use the Vercel CLI with access to the project. On a new checkout link the generated directory once, then publish from that directory after each build.
+
+```sh
+npx vercel@69.1.0 link --cwd .deploy/the-last-civilization-zama --scope oguzutku1745s-projects --project the-last-civilization-zama --yes
+npx vercel@69.1.0 deploy --cwd .deploy/the-last-civilization-zama --scope oguzutku1745s-projects --prod --yes
+```
+
+This deployment is manual. Pushing to GitHub alone leaves the live site unchanged.
 
 ## Offline build and plaintext development server
 

@@ -7,11 +7,16 @@ import {addFurnace,sepolia} from './zama/serve.mjs';
 const types={png:'image/png',ttf:'font/ttf',js:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',css:'text/css; charset=utf-8'};
 const published=['index.html','style.css','engine.js','atmosphere.js','game.js','online.js',
   'assets/city.png','assets/body.ttf','assets/display.ttf','assets/medium.ttf','design/shaft/booth.png','design/shaft/dark.png'];
-export function makeServer(dev=null,address=process.env.FURNACE_ADDRESS||sepolia.address){
-  const rooms=new Map();
+export function gameAssets(address,local=false){
   const assets=new Map(published.map(file=>['/'+file,{data:readFileSync(new URL(file,import.meta.url)),type:types[file.split('.').at(-1)]}]));
   assets.set('/',assets.get('/index.html'));
-  addFurnace(assets,address,!!dev);
+  addFurnace(assets,address,local);
+  return assets;
+}
+
+export function makeServer(dev=null,address=process.env.FURNACE_ADDRESS||sepolia.address){
+  const rooms=new Map();
+  const assets=gameAssets(address,!!dev);
   const server=createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Referrer-Policy','no-referrer');

@@ -15,3 +15,7 @@ design/shaft/night-03.zip
 # Local workflow preferences
 /AGENTS.md
 fhevmTemp/
+
+# Generated static site and local Vercel project links
+/.deploy/
+.vercel/
