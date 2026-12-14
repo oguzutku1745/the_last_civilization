@@ -1150,7 +1150,7 @@ function work(){
     const hint=a.name+' · costs '+textList(a.cost)+' · '+(a.benefit||'gain '+textList(a.gain));
     return '<button class="job" data-cmd="job:'+a.id+'" title="'+(a.reason||hint)+'" aria-label="'+hint+'" '+(a.reason?'disabled':'')+'><span class="jobname">'+icon(a.icon,20)+a.name+'</span><span class="cost">'+units(a.cost,'−')+'</span><span class="gain">'+(installed?'Installed':a.reason?.startsWith('Need')?a.reason:a.benefit||units(a.gain,'+'))+'</span></button>';
   }).join('');
-  return heading('District '+two(v.active+1)+' &nbsp; / &nbsp; '+(v.players>1?'Player '+(v.active===5?1:v.active+2)+' of '+v.players:'Your station'),v.council[v.active].name,v.jobs[0].id==='repair'?'Furnace damage. Use one shift and 3 materials for a repair once per winter.':'Two shifts, one council action and one bid per day. Send energy before nightfall.')+
+  return heading('District '+two(v.active+1)+' &nbsp; / &nbsp; '+(v.players>1?'Player '+(v.active===5?1:v.active+2)+' of '+v.players:'Your station'),v.council[v.active].name,v.jobs[0].id==='repair'?'Furnace damage. Use one shift and 3 materials for a repair once per winter.':v.verified&&v.repairPending?'Repair ordered. The city will verify payment before applying tonight’s damage.':'Two shifts, one council action and one bid per day. Send energy before nightfall.')+
     '<div class="row cap"><small>Work orders</small><div class="shift">'+[1,2].map(n=>'<i class="'+(v.actions>=n?'lit':'')+'"></i>').join('')+v.actions+' / 2 shifts</div></div><div class="orders">'+list+'</div>'+
     '<div class="row hint"><span>'+(v.actions?'Each order uses one shift.':'Shifts complete for today.')+'</span>'+(undo?action('undo','Undo last','link'):'')+'</div>'+
     foot((v.contact?'':action('council','District council '+icon('council'),'secondary'))+action('furnace','Review furnace '+icon('right')));
@@ -1170,7 +1170,7 @@ function council(){
       foot(action('log','Read winter log '+icon('log'),'secondary'));
   }
   const d=v.council[district],k=selectedResource;
-  const intro=!d.online?'This district has gone dark. It cannot trade or supply the furnace.':d.want?'We need '+d.want+' before nightfall.':v.verified?'Stock levels are private. Public morale updates after settlement.':'Our essentials are covered for now.';
+  const intro=!d.online?'This district has gone dark. It cannot trade or supply the furnace.':d.want?(v.verified?'We lost '+d.want+' this morning. Spare supplies could help.':'We need '+d.want+' before nightfall.'):v.verified?'Stock levels are private. Public morale updates after settlement.':'Our essentials are covered for now.';
   const mine=v.stock[k]||0;
   let panel=action('council',icon('back',15)+' All districts','link return')+
     heading((d.bot||online?.active?'Governor '+d.delegate:'Local player '+(district===5?1:district+2))+' &nbsp; / &nbsp; '+d.status,d.name,intro)+
@@ -1213,7 +1213,7 @@ function trading(){
   return action('trade',icon('back',15)+' All districts','link return')+heading(d.trusted?'Trusted partner':'Daily exchange',d.name,'“'+d.voice+'”')+
     '<div class="note"><small>You receive</small><h3>'+unit(d.give,d.size,'+')+' '+d.give+'</h3></div><div class="row cap"><small>Your offer · '+d.take+'</small><span>'+v.stock[d.take]+' in stock</span></div>'+
     '<div class="amount">'+[1,2,3,4].map(n=>action('bid:'+n,unit(d.take,n),n===bid?'selected':'',n>max)).join('')+'</div>'+
-    '<p class="explain">'+(!d.size?(d.give==='morale'?'Your morale is already full.':'No supplies available.'):!max?'You have no '+d.take+' to offer.':v.verified?'Zama compares your encrypted bid to a hidden price of 1–4. A shortage or low bid leaves both stocks unchanged.':'Their minimum is hidden, between 1 and 4. Pay your offer if accepted. A refusal costs only your daily bid.')+'</p>'+
+    '<p class="explain">'+(!d.size?(d.give==='morale'?'Your morale is already full.':'No supplies available.'):!max?'You have no '+d.take+' to offer.':v.verified?'Your bid must meet a hidden price of 1–4. A shortage or low bid leaves both stocks unchanged.':'Their minimum is hidden, between 1 and 4. Pay your offer if accepted. A refusal costs only your daily bid.')+'</p>'+
     foot(action('submit','Offer '+bid+' '+d.take+' '+icon('trade'),'primary',!d.size||bid>max));
 }
 function furnace(){
@@ -1223,7 +1223,7 @@ function furnace(){
   const range=v.range;
   const riskText=(online?.active&&v.seatCount>1)||v.turn<v.seatCount?'Awaiting players':range[0]+send+Number(pledge)>=v.need?'Target covered':range[1]+send+Number(pledge)<v.need?'Short even at best':'At risk';
   const optional=pledge?Math.max(0,risk)+'–':'';
-  return heading('Night '+two(v.day)+' &nbsp; / &nbsp; Council','Fire the furnace',''+v.council.filter(d=>d.online).length+' active districts need '+v.need+' energy. A miss costs 1 integrity and each district loses 3 people and 12 morale.')+
+  return heading('Night '+two(v.day)+' &nbsp; / &nbsp; '+(v.verified?online.network:'Council'),'Fire the furnace',''+v.council.filter(d=>d.online).length+' active districts need '+v.need+' energy. A miss costs 1 integrity and each district loses 3 people and 12 morale.')+
     '<div class="note"><div class="row"><small>Other districts</small><b>'+(v.outlook==='Open'?'Orders hidden':v.outlook+' supply')+'</b></div><p>'+(v.verified?'Possible supply':'Estimated contribution')+' &nbsp; '+range.join('–')+' energy</p></div>'+
     '<div class="row cap"><small>Send energy</small>'+unit('energy',v.stock.energy)+'</div>'+
     '<div class="amount">'+[0,1,2,3,4].map(n=>action('send:'+n,n,n===send?'selected':'',n>max)).join('')+'</div>'+
@@ -1246,7 +1246,7 @@ function report(){
     ['Upkeep deficit',r.shortfall||'None'],['Your losses',v.council[v.active].lost],
     ['Districts online',v.council.filter(d=>d.online).length+' / 6']];
   const lines=v.verified?personal:shared()?[['Furnace',r.status],['Districts online',v.council.filter(d=>d.online).length+' / 6'],...v.council.map(d=>[d.name,d.online?d.people+' people · '+d.morale+'%':'Offline'])]:[['Furnace',r.status],['Energy sent',r.amount+(r.extra?' + 1 pledged':'')],['Upkeep deficit',textList(r.missing)||'None'],['Vault losses',r.lost],['Other districts lost',r.othersLost+' people'],['Morale change',(r.mood>0?'+':'')+r.mood],['Energy remaining',v.stock.energy]];
-  return heading('Night '+two(v.day)+' &nbsp; / &nbsp; '+(v.verified?'Verified · ':'')+(ending?'Winter ended':'Dispatch report'),ending?ending[0]:ok?'Heat restored':'Furnace strained',ending?ending[1]:ok?'The districts met the city target. The lift keeps moving.':'Combined supplies fell short. One furnace segment failed.')+
+  return heading('Night '+two(v.day)+' &nbsp; / &nbsp; '+(v.verified?online.local?'Mock · ':'Verified · ':'')+(ending?'Winter ended':'Dispatch report'),ending?ending[0]:ok?'Heat restored':'Furnace strained',ending?ending[1]:ok?'The districts met the city target. The lift keeps moving.':'Combined supplies fell short. One furnace segment failed.')+
     '<div class="results">'+lines.map(([k,n])=>'<div class="row"><span>'+k+'</span><b>'+n+'</b></div>').join('')+'</div>'+
     (v.players===1||v.verified?action('cityReport','View all six districts '+icon('council'),'link statusReport'):'')+
     (r.pledge&&!r.extra?'<p class="fine">The city didn’t need your extra cell.</p>':'')+
@@ -1359,8 +1359,8 @@ function command(cmd){
         (skipped?'<p>You will forfeit '+skipped+'.</p>':'')+
         (Object.keys(short).length?'<p class="danger">Possible shortage of '+textList(short)+'. People and morale are at risk.</p>':'')+
         (v.active===5&&v.day===5&&after.energy-v.cost.energy<2?'<p class="danger">The seed bank may lose power.</p>':'')+
-        (v.verified?'<p>Zama encrypts your order and pledge. A signed night result determines losses.</p>':'')+
-        action('commit',v.verified?'Encrypt & dispatch '+icon('right'):'Confirm dispatch '+icon('right'))+action('close','Go back','secondary'));
+        (v.verified?online.local?'<p>Local test with simulated encryption. This action is final.</p>':'<p>Zama encrypts your order and pledge. A signed night result determines losses.</p>':'')+
+        action('commit',v.verified&&!online.local?'Encrypt & dispatch '+icon('right'):'Confirm dispatch '+icon('right'))+action('close','Go back','secondary'));
     }
     case 'commit':$('modal').close();submit({type:'dispatch',amount:send,pledge});undo=null;district=-1;tab=v.report?'report':'work';window.scrollTo(0,0);if(!v.report)handoff();break;
   }

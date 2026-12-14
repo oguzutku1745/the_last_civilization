@@ -1,12 +1,23 @@
 # The Last Civilization
 
-Open [the standalone game](dist/The-Last-Civilization.html) in a browser. The development entry point is [index.html](index.html). Both work offline. Saves use browser storage when available and can be separate for each file. This version uses a new save slot, leaving earlier prototype saves untouched.
+Six districts share one furnace. Run the Seed Vault alone with five computer governors, or share a room link with up to five friends.
 
-## Zama furnace challenge
+## Play the integrated game
 
-[Confidential Furnace](zama/README.md) implements encrypted fuel orders, persistent reserves, one-use pledges and verified nightly results as a separate Solidity game mode. The city simulation and room server remain playable independently.
+Use Node 22 or newer. From the repository root run
 
-## Invite-link multiplayer
+```sh
+npm ci --prefix zama
+npm --prefix zama run dev
+```
+
+Open [the city](http://127.0.0.1:4174) and choose **Begin winter** or **Create online room**. Both use the same contract for work, aid, trades, dispatch and survival. The local test chain uses Zama's Hardhat mock with disposable accounts and simulated encryption. Restarting clears the local chain.
+
+On Sepolia, each governor manages a private inventory. The city verifies the nightly result without exposing individual fuel orders. The host can share the room link before starting and bots fill empty seats. See [Zama setup, confidentiality and deployment](zama/README.md) for the wallet flow, public data and local multiplayer instructions.
+
+## Offline build and plaintext development server
+
+The [standalone HTML](dist/The-Last-Civilization.html) and direct [index.html](index.html) support offline play and browser saves. They use the JavaScript simulation. The instructions below describe that simulation and the original development server without a contract address. These builds do not provide cryptographic privacy.
 
 Run `node server.mjs` with Node 22 or newer and open [the local game](http://127.0.0.1:4173). The standalone HTML keeps solo and pass-and-play only. Invite rooms need the Node server.
 

@@ -23,7 +23,7 @@ export function cityView(s,privateData,showReport=false) {
     const j=(i+1)%6,g=c.seats[j],bot=j>=players,online=!!(g.people&&g.morale);
     const want=online&&bot&&j===Number(c.distress)&&!report?(j===4?'food':'water'):null;
     const locked=Number(g.sentOn)===night;
-    const status=!online?'Offline':locked?'Locked':g.morale<40||g.people<16?'Critical':want?'Needs '+want:bot?'Working':'Planning';
+    const status=!online?'Offline':locked?'Locked':g.morale<40||g.people<16?'Critical':want?'Lost '+want:bot?'Working':'Planning';
     return {...d,size:!online||!bot?0:i===4?Math.min(d.size,100-morale):d.size,
       delegate:bot?delegates[i]:short(g.governor),locked,online,bot,people:Number(g.people),
       morale:active===i?morale:Number(g.morale),lost:Number(g.lost),status,want,
@@ -39,7 +39,7 @@ export function cityView(s,privateData,showReport=false) {
   let trade=null;
   if(a.trade){
     const i=mapSeat(Number(a.trade)-1);
-    const direct=!council[i].bot,pending=a.pending;
+    const direct=!council[i].bot,pending=a.pending&&!council[i].locked;
     trade={i,direct,pending,accepted,body:pending?'Waiting for '+council[i].name+'. Either dispatch closes the offer.':
       accepted?'The supplies have moved. Your inventory is up to date.':'No supplies moved. Your next bid opens tomorrow.'};
   }
@@ -54,7 +54,7 @@ export function cityView(s,privateData,showReport=false) {
     report.impact='Night verified. The city lost '+council.reduce((n,d)=>n+d.lost,0)+' residents.';
     if(!dispatched)report.impact+=' Your district did not dispatch.';
   }
-  return {...base,active,players,people:Number(a.people),pledge,council,districts:council.slice(0,5),contact,trade,
+  return {...base,repairPending:!!c.repairer,active,players,people:Number(a.people),pledge,council,districts:council.slice(0,5),contact,trade,
     history,report,ended,news,log,turn:seat+1,seatCount:Number(c.required),temperature:temps[day-1],event,
     jobs:work(base),cost:expense(base),need:goal(base),outlook:'Open',range:[0,max],verified:true};
 }

@@ -2,7 +2,7 @@
 // render the same city, controls, dispatch confirmation and night report.
 window.RoomPlay=(()=>{
   const local=document.documentElement.dataset.furnace==='mock';
-  const network=local?'Local test · Zama mock':'Zama · Sepolia';
+  const network=local?'Zama mock':'Zama · Sepolia';
   const param=new URLSearchParams(location.search).get('winter');
   let id=/^[1-9]\d{0,76}$/.test(param)?param:null;
   let client,projection,s,busy=false,polling=false,version='',lastRead=0,paused=false;
@@ -73,7 +73,8 @@ window.RoomPlay=(()=>{
     render();
   }
   function failure(e){
-    modal('Order update', '<p id="chainError"></p><p>Check the latest city state before resubmitting.</p>'+
+    modal(client&&id?'Order update':'Connect to the city', '<p id="chainError"></p>'+
+      (client&&id?'<p>Check the latest city state before resubmitting.</p>':'')+
       (client&&id?action('refreshWinter','Refresh city'):'')+action('close','Close','secondary'));
     $('chainError').textContent=(e.shortMessage||e.message||'Network unavailable').slice(0,220);
   }
@@ -124,14 +125,20 @@ window.RoomPlay=(()=>{
     if(['close','help','music','sound','log','cityReport'].includes(type))return false;
     if(type==='beginWinter')run(()=>client.begin(id));
     else if(type==='joinWinter')run(()=>client.join(id));
-    else if(type==='verifyWinter')run(()=>client.finalize(s));
-    else if(type==='timeoutWinter')run(()=>client.timeout(s));
+    else if(type==='verifyWinter'){
+      const current=s;
+      run(()=>client.finalize(current));
+    }
+    else if(type==='timeoutWinter'){
+      const current=s;
+      run(()=>client.timeout(current));
+    }
     else if(type==='next'){
       lastRead=v.report.day;tab='work';district=-1;
       run(async()=>{});
     }else if(type==='acceptSwap'||type==='declineSwap'){
-      const from=Number(arg);
-      run(()=>client.order(s,{type:'sign',district:(from+5)%6,approve:type==='acceptSwap'}));
+      const from=Number(arg),current=s;
+      run(()=>client.order(current,{type:'sign',district:(from+5)%6,approve:type==='acceptSwap'}));
     }else{
       if(s.phase!==1||s.locked||v.report||pending()>=0)return true;
       let order;
@@ -149,10 +156,11 @@ window.RoomPlay=(()=>{
     return true;
   }
   function boot(){
+    // A user returning via a room link chooses when to connect their wallet.
     setInterval(()=>{
       if(busy||polling||paused||!s||s.phase===3||document.hidden||$('modal').open)return;
       polling=refresh().catch(failure).finally(()=>{polling=false});
     },local?1500:7000);
   }
-  return {get blocked(){return s?.locked||s?.phase!==1||pending()>=0},get active(){return !!s},network,menu,intercept,boot,panel,reportButtons};
+  return {local,get blocked(){return s?.locked||s?.phase!==1||pending()>=0},get active(){return !!s},network,menu,intercept,boot,panel,reportButtons};
 })();

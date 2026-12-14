@@ -1,38 +1,55 @@
-# Confidential Furnace
+# Zama in The Last Civilization
 
-This first Zama mode isolates the five-night furnace decision from the rest of the city simulation. It has no tokens or prizes. Each winter starts with six districts, twelve cells per district and three furnace segments. The creator occupies the Seed Vault. Zero to five other wallet addresses take the next seats. Empty seats use onchain encrypted draws.
+The game uses one map, inventory and decision panel. **Begin winter** opens a solo city with five bots. **Create online room** opens a council where up to five more wallets can join. The host starts the winter and bots occupy the empty seats. Neither path opens a separate furnace game.
 
-## Rules and confidentiality
+## Play locally
 
-- Each human submits an encrypted uint8 amount and encrypted boolean pledge with one input proof. The contract limits each dispatch to four cells and the available reserve. A pledge expires on the night it is offered. If needed, pledges each add one cell in rotating seat order.
-- Automated seats draw two encrypted coin flips each night and send 1–3 cells, limited by their remaining stocks. A human who has not submitted can be skipped via a public timeout after 15 minutes. A wallet can still submit until the timeout transaction closes the night.
-- The six contributions must total at least 10, 11, 12, 13 and 14 across the five nights. Three misses end the winter. Each player can privately check their own remaining energy and pledge. Retaining two cells for seeds is a personal objective. Only furnace integrity determines the public result.
-- The roster, timing, participation, phase and nightly outcome are public. The contract grants decryption access to the owner's reserve and unused pledge flag. Bot contributions, other balances and the total have no public decryption grant. Outcomes and private balance changes can still allow inferences.
-- Any caller can provide the signed decryption result for the pending handle. The contract checks the proof before advancing. Food, water, work, district deaths and trading from the full game are outside this challenge. Invite-room orders are not sent to this contract.
-
-## Local verification
-
-From this directory with Node 22 or newer, run `npm ci` and `npm test`. Hardhat runs the actual Solidity logic with Zama's mock coprocessor and mock decryption. This exercises the permission and proof flows without real cryptography or a Sepolia transaction. The Hardhat plugin requires the pinned relayer SDK peer dependency.
-
-## Deployment
-
-When deploying, supply SEPOLIA_RPC_URL and SEPOLIA_DEPLOYER_KEY through the local process environment, then run `npm run deploy:sepolia`. The script prints the contract address. Never include a deployer key in the browser or repository. Compiling and testing do not deploy anything publicly.
-
-See [Zama's Hardhat guide](https://docs.zama.org/protocol/solidity-guides/development-guide/hardhat) and [public decryption flow](https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle).
-
-## Browser path
-
-After compiling and deploying, start the root Node server with the public contract address supplied as `FURNACE_ADDRESS`. For example, from the repository root:
+Use Node 22 or newer. From the repository root run
 
 ```sh
-FURNACE_ADDRESS=0xYourDeployedAddress node server.mjs
+npm ci --prefix zama
+npm --prefix zama run dev
 ```
 
-The main menu will include **Confidential Furnace** at `/furnace`. Without that setting the game does not load the SDK or require a wallet. Serve the app over HTTPS or loopback. The server serves the installed SDK, its WebAssembly files, ethers and the compiled ABI. It receives no plaintext order. Never pass deployment credentials to the web server.
+Open [the local city](http://127.0.0.1:4174). Try **Work → Run dynamo**, **Council → Power Station → Rally**, then **Furnace → Dispatch**. Verify the night to see how much energy remained after dispatch and heating. The private report also shows whether your conditional pledge fired.
 
-1. Connect an injected wallet on Ethereum Sepolia. Create a winter alone or supply guest wallet addresses, then share the link. Seats cannot change after creation.
-2. Submit your encrypted contribution and optional pledge once per night. Guest wallets can open the same link. Refresh to see the other wallets lock in.
-3. When all orders arrive, any connected wallet can relay the signed outcome using **Verify night onchain**. If the relayer has not processed it yet, retry. A separate transaction finalizes the outcome.
-4. Sign a user decryption request to see your own remaining cells and pledge availability. Decryption keys are created in browser memory. A submitted seat must wait for the other orders before reading its new balance.
+For a second seat, open the room link in another browser profile, press **Open winter**, then **Claim district**. Start from the host window. Keep each tab open so it retains its disposable test account. The process binds only to 127.0.0.1. Stopping it discards the chain.
 
-The contract tests exercise the SDK-facing client against Hardhat mocks. Browser WebAssembly initialization can be checked locally, but a live full cycle needs Sepolia funding and a deployed contract. The 0.4.1 relayer package is deprecated upstream and pinned for the 0.4.2 Hardhat plugin. Recheck live relayer compatibility before public release.
+The local process deploys the actual game contract in memory. Hardhat simulates the coprocessor and signed decryptions. The local process sees clear orders and controls the disposable signers. This verifies gameplay and contract behavior without providing real confidentiality. Never expose the development process publicly.
+
+## What changes during a day
+
+1. **Work** spends one of two shifts. The contract checks encrypted costs and updates the same four encrypted balances used everywhere else. Insulation reduces heating. A repair reserves the city's one kit and takes effect at settlement if affordable.
+2. **Council** permits one contact. Aid moves supplies and raises morale, requests succeed only if the bot has a surplus, and a rally raises the bot's planned shipment by one, limited by stock. A workshop outage can remove food or water from a bot. The displayed outage describes the morning event.
+3. **Trade** compares an encrypted offer with an encrypted random minimum of 1–4, reduced by trust. Successful offers pay the bid and transfer a specialty lot or medical assistance. Human swaps require the recipient's approval and check both stocks together. Either dispatch expires a pending proposal. Unaffordable actions consume their opportunity without creating resources.
+4. **Furnace** accepts a private amount and a private one-night pledge. The contract caps shipments at four and the available energy. Automated districts draw two encrypted coin flips and normally plan 1–3 cells. Pledges cover the remaining gap in rotating order. Offering a pledge uses the opportunity even if its cell stays in storage. Heating, food and water are deducted after dispatch.
+5. **Verify night** relays signed results. The contract verifies them against the exact ordered set of distinct handles before applying repairs, shortages, morale and deaths. Only surviving governors are required next day. After 15 minutes a caller can close a planning phase with absent players contributing zero. They still pay upkeep.
+
+Three unrepaired misses or loss of the Seed Vault ends play. On night five, **A New Dawn** requires all districts online and at least 20 people, 50 morale and two cells in the vault after upkeep.
+
+## Privacy and trust
+
+| Data | Who can see it on Sepolia |
+| --- | --- |
+| Seats, wallet addresses, timing, work choices, council actions, trade partners and swap terms | Public |
+| Food, water, energy, materials, insulation, bid outcome, remaining pledge and dispatch receipt | The district's wallet can request private decryption |
+| Bot price, encrypted bids, individual orders and city total | No public decryption grant |
+| Heat result, successful repair, district shortfall counts, daytime morale, census and final seed threshold | Public through settlement |
+
+Visible actions and changes in outcomes can allow inferences. Room IDs are public and **any wallet can claim an open seat** before the host starts. The link identifies a winter. The connected wallet controls its seat. Every confirmed action is final. A nightly proof requires one additional transaction from a single governor.
+
+The server supplies the ABI and browser dependencies. With a contract address configured, the browser encrypts inputs with the Zama SDK, submits them via the wallet and decrypts personal results using a signed request. The game server disables plaintext room orders. The browser only caches its decryption keypair, authorization and inventory in memory. Reopening the link requires authorizing access again.
+
+## Tests and deployment
+
+From the repository root run `npm --prefix zama test`. This compiles with pinned solc and runs contract, client, city view and serving tests. For an example of a winning six-wallet strategy see [test/loop.js](test/loop.js).
+
+For Sepolia, provide `SEPOLIA_RPC_URL` and `SEPOLIA_DEPLOYER_KEY` only to the deploy process using your local secret manager. Run `npm --prefix zama run deploy:sepolia`. The current ABI requires a fresh deployment. Earlier standalone furnace contracts are incompatible. Supply only the printed public address to the game server.
+
+```sh
+FURNACE_ADDRESS=0xYourNewContractAddress node server.mjs
+```
+
+Serve over HTTPS or loopback. Use a Sepolia wallet with test ETH. Check a full live cycle including the wallet signature, encrypted input, proof verification and private receipt before release. Local tests do not establish live relayer availability. The Hardhat plugin requires the pinned 0.4.1 relayer SDK peer, which upstream has deprecated.
+
+See the [Zama contract configuration](https://docs.zama.org/protocol/solidity-guides/smart-contract/configure/contract_addresses) and [signed decryption guide](https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle).
