@@ -44,6 +44,15 @@ The server supplies the ABI and browser dependencies. With a contract address co
 
 From the repository root run `npm --prefix zama test`. This compiles with pinned solc and runs contract, client, city view and serving tests. For an example of a winning six-wallet strategy see [test/loop.js](test/loop.js).
 
+### Deploy with a browser wallet
+
+1. Select Ethereum Sepolia (chain ID 11155111) in a browser wallet and fund a dedicated test account from a [Sepolia faucet](https://ethereum.org/en/developers/docs/networks/#sepolia). Use the wallet's built-in RPC or configure your own Sepolia endpoint in the wallet.
+2. Run `npm --prefix zama run deploy:wallet` and open [the local deployment page](http://127.0.0.1:4175). This loopback tool serves the compiled build separately from the game. It needs no private key or RPC URL in the project.
+3. Choose **Connect and check**. It checks Sepolia, the configured Zama contracts, the wallet balance and a gas estimate. Review the fee in your wallet before confirming **Deploy on Sepolia**. The contract creation sends zero ETH plus network fees.
+4. The page saves the transaction hash in browser storage. If interrupted, reopen it in the same profile and choose **Check receipt**. It compares deployed runtime bytecode with the compiled build. Use the resulting public address as `FURNACE_ADDRESS`.
+
+### Command-line deployment
+
 For Sepolia, provide `SEPOLIA_RPC_URL` and `SEPOLIA_DEPLOYER_KEY` only to the deploy process using your local secret manager. Run `npm --prefix zama run deploy:sepolia`. The current ABI requires a fresh deployment. Earlier standalone furnace contracts are incompatible. Supply only the printed public address to the game server.
 
 ```sh

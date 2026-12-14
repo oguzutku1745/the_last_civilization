@@ -5,6 +5,7 @@
     "dev": "hardhat test scripts/dev.js",
     "compile": "hardhat compile",
     "test": "hardhat test",
+    "deploy:wallet": "hardhat compile && node wallet/serve.mjs",
     "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia"
   },
   "engines": {"node": ">=22"},
